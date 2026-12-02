@@ -242,7 +242,7 @@ impl MongoSource {
             .await?;
         Ok(indexes
             .into_iter()
-            .map(|m| bson::to_bson(&m).map_or(Value::Null, Bson::into_relaxed_extjson))
+            .map(|m| bson::serialize_to_bson(&m).map_or(Value::Null, Bson::into_relaxed_extjson))
             .collect())
     }
 }
