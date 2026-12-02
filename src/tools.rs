@@ -706,7 +706,6 @@ impl ServerHandler for DsServer {
         if let Some(filter) = Filter::new(src.pii(), &[]) {
             filter.apply(&mut schema);
         }
-        let mut schema = schema;
         crate::caps::cap_for_context(&mut schema, Some(&self.results));
         let text = serde_json::to_string(&schema).unwrap_or_else(|_| schema.to_string());
         // rmcp 3 lets a handler answer with either the finished result or an
