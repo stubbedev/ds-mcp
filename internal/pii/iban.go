@@ -13,7 +13,7 @@ const (
 
 func nextIBAN(s string, from int) (span, bool) {
 	for i := from; i < len(s); i++ {
-		if !isLetter(s[i]) || !isBoundary(s, i) {
+		if !isLetter(s[i]) || i > 0 && isWordByte(s[i-1]) {
 			continue
 		}
 		if end := matchIBAN(s, i); end != noMatch {

@@ -1,9 +1,6 @@
 package pii
 
-import (
-	"strings"
-	"unicode/utf8"
-)
+import "strings"
 
 func skipDigits(s string, i, count int) int {
 	for range count {
@@ -46,7 +43,16 @@ func groupedDigits(s string, i int, leading []int, atLeast, atMost int) int {
 
 func nextNumber(s string, from int, match func(s string, i int) int) (span, bool) {
 	for i := from; i < len(s); i++ {
-		if s[i] < utf8.RuneSelf && !isDigit(s[i]) || !isBoundary(s, i) || digitWidth(s, i) == 0 {
+		switch classes[s[i]] {
+		case digitClass:
+			if i > 0 && isWordByte(s[i-1]) {
+				continue
+			}
+		case nonASCIIClass:
+			if digitWidth(s, i) == 0 || !isBoundary(s, i) {
+				continue
+			}
+		default:
 			continue
 		}
 		if end := match(s, i); end != noMatch {

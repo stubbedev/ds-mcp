@@ -5,15 +5,41 @@ import (
 	"unicode/utf8"
 )
 
-func isDigit(c byte) bool { return c-'0' < 10 }
+const (
+	digitClass uint8 = 1 << iota
+	letterClass
+	underscoreClass
+	nonASCIIClass
+
+	alphanumericClass = digitClass | letterClass
+	wordClass         = alphanumericClass | underscoreClass
+)
+
+var classes = func() (table [1 << 8]uint8) {
+	for i := range table {
+		switch c := byte(i); {
+		case c-'0' < 10:
+			table[i] = digitClass
+		case 'a' <= c|0x20 && c|0x20 <= 'z':
+			table[i] = letterClass
+		case c == '_':
+			table[i] = underscoreClass
+		case c >= utf8.RuneSelf:
+			table[i] = nonASCIIClass
+		}
+	}
+	return table
+}()
+
+func isDigit(c byte) bool { return classes[c]&digitClass != 0 }
 
 func isUpper(c byte) bool { return 'A' <= c && c <= 'Z' }
 
-func isLetter(c byte) bool { return 'a' <= c|0x20 && c|0x20 <= 'z' }
+func isLetter(c byte) bool { return classes[c]&letterClass != 0 }
 
-func isAlphanumeric(c byte) bool { return isLetter(c) || isDigit(c) }
+func isAlphanumeric(c byte) bool { return classes[c]&alphanumericClass != 0 }
 
-func isWordByte(c byte) bool { return isAlphanumeric(c) || c == '_' }
+func isWordByte(c byte) bool { return classes[c]&wordClass != 0 }
 
 func isWordRune(r rune) bool {
 	return unicode.In(r, unicode.L, unicode.M, unicode.Nl, unicode.Nd, unicode.Pc,
