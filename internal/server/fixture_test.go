@@ -74,6 +74,16 @@ func (f *fakeSource) Query(ctx context.Context, req source.Request, out *result.
 		out.Int(int64(req.Limit))
 	case "email":
 		out.String("write to a@b.co")
+	case "table":
+		out.BeginTable([]string{"id", "name", "note"})
+		for id := range 1000 {
+			out.BeginRow()
+			out.Int(int64(id))
+			out.String("a widget")
+			out.String("a note about the widget")
+			out.EndRow()
+		}
+		out.EndTable(false)
 	case "long":
 		out.BeginObject()
 		out.Key("text")

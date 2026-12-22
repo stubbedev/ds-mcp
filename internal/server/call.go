@@ -11,7 +11,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/stubbedev/ds-mcp/internal/config"
-	"github.com/stubbedev/ds-mcp/internal/pii"
 	"github.com/stubbedev/ds-mcp/internal/registry"
 	"github.com/stubbedev/ds-mcp/internal/result"
 	"github.com/stubbedev/ds-mcp/internal/source"
@@ -58,7 +57,7 @@ func (c *client) run(ctx context.Context, from caller, op operation) (string, er
 	if err != nil {
 		return "", rejection{jsonrpc.CodeInvalidParams, err}
 	}
-	redactor := redactorFor(entry.Info())
+	redactor := entry.Redactor()
 	answer, err := c.encode(ctx, op, target{entry, lease.Registry.QueryTimeout(), redactor})
 	if err != nil {
 		return "", redactError(redactor, err)
@@ -92,13 +91,6 @@ func (c *client) encode(ctx context.Context, op operation, to target) (string, e
 	}
 	answer, err := out.Finish(c.results)
 	return string(answer), err
-}
-
-func redactorFor(info registry.Info) result.Redactor {
-	if info.PII == nil {
-		return nil
-	}
-	return pii.New(*info.PII)
 }
 
 func redactError(redactor result.Redactor, err error) error {

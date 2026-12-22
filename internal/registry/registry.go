@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/stubbedev/ds-mcp/internal/config"
+	"github.com/stubbedev/ds-mcp/internal/pii"
+	"github.com/stubbedev/ds-mcp/internal/result"
 	"github.com/stubbedev/ds-mcp/internal/source"
 )
 
@@ -48,7 +50,8 @@ func New(cfg *config.Config, factory Factory) *Registry {
 				Remote:      src.SSH != nil,
 				PII:         src.PII,
 			},
-			connect: func() (source.Source, error) { return factory(name, src) },
+			connect:  func() (source.Source, error) { return factory(name, src) },
+			redactor: sync.OnceValue(func() result.Redactor { return redactorOf(src) }),
 		}
 	}
 	return r
@@ -80,9 +83,17 @@ func (r *Registry) Close() error {
 	return errors.Join(errs...)
 }
 
+func redactorOf(src config.Source) result.Redactor {
+	if src.PII == nil {
+		return nil
+	}
+	return pii.New(*src.PII)
+}
+
 type Entry struct {
-	info    Info
-	connect func() (source.Source, error)
+	info     Info
+	connect  func() (source.Source, error)
+	redactor func() result.Redactor
 
 	mu     sync.Mutex
 	source source.Source
@@ -90,6 +101,9 @@ type Entry struct {
 }
 
 func (e *Entry) Info() Info { return e.info }
+
+// Redactor returns nil for a source without PII rules.
+func (e *Entry) Redactor() result.Redactor { return e.redactor() }
 
 func (e *Entry) Source() (source.Source, error) {
 	e.mu.Lock()
