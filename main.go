@@ -1,3 +1,5 @@
+//go:debug x509negativeserial=1
+
 // Command ds-mcp is a multi-engine data-source MCP server.
 package main
 

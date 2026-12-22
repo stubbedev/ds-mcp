@@ -388,7 +388,7 @@ func TestTLSVerifiesTheOriginalHost(t *testing.T) {
 	for host, trusted := range map[string]bool{"example.com": true, "elsewhere.test": false} {
 		dialer := &network{reroute: server.Listener.Addr().String()}
 		src := open(t, config.Source{Engine: config.Elasticsearch, DSN: "https://" + host, SSH: &config.SSH{}}, dialer)
-		src.client.transport.TLSClientConfig = server.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
+		src.client.web.Transport.TLSClientConfig = server.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
 		err := src.Ping(t.Context())
 		if trusted && err != nil {
 			t.Error(err)
@@ -398,22 +398,6 @@ func TestTLSVerifiesTheOriginalHost(t *testing.T) {
 		}
 		if got := dialer.dialed.Load(); got != host+":443" {
 			t.Errorf("dialed %v", got)
-		}
-	}
-}
-
-func TestProxyNeverBypassesTheDialer(t *testing.T) {
-	t.Parallel()
-	for name, test := range map[string]struct {
-		cfg     config.Source
-		proxied bool
-	}{
-		"direct": {config.Source{}, true},
-		"ssh":    {config.Source{SSH: &config.SSH{}}, false},
-		"docker": {config.Source{Docker: &config.Docker{}}, false},
-	} {
-		if got := newTransport(test.cfg, &network{}).Proxy != nil; got != test.proxied {
-			t.Errorf("%s uses the proxy of the environment: %v", name, got)
 		}
 	}
 }

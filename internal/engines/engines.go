@@ -10,7 +10,9 @@ import (
 	"github.com/stubbedev/ds-mcp/internal/dial"
 	"github.com/stubbedev/ds-mcp/internal/registry"
 	"github.com/stubbedev/ds-mcp/internal/source"
+	"github.com/stubbedev/ds-mcp/internal/source/clickhouse"
 	"github.com/stubbedev/ds-mcp/internal/source/mongo"
+	"github.com/stubbedev/ds-mcp/internal/source/mssql"
 	"github.com/stubbedev/ds-mcp/internal/source/mysql"
 	"github.com/stubbedev/ds-mcp/internal/source/postgres"
 	"github.com/stubbedev/ds-mcp/internal/source/redis"
@@ -25,6 +27,8 @@ var constructors = map[config.Engine]constructor{
 	config.MariaDB:       logging(mysql.New),
 	config.Postgres:      logging(postgres.New),
 	config.SQLite:        silent(sqlite.New),
+	config.MSSQL:         silent(mssql.New),
+	config.ClickHouse:    logging(clickhouse.New),
 	config.MongoDB:       silent(mongo.New),
 	config.Redis:         silent(redis.New),
 	config.Valkey:        silent(redis.New),
