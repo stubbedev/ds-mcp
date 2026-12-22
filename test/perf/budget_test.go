@@ -15,8 +15,8 @@ import (
 
 const (
 	mebibyte    resident.KiB = 1 << 10
-	maxIdle                  = 20 * mebibyte
-	maxLoaded                = 25 * mebibyte
+	maxIdle                  = 6 * mebibyte
+	maxLoaded                = 9 * mebibyte
 	maxStart                 = 10 * time.Millisecond
 	maxSyscalls syscalls     = 500
 )
@@ -84,16 +84,17 @@ func repeat[V any](times int, measure func() V) []V {
 	return values
 }
 
+// withinMemory limits private memory, the part that the system cannot reclaim.
 func withinMemory(t *testing.T, runs []resident.Memory, limit resident.KiB) {
 	t.Helper()
-	slices.SortFunc(runs, func(a, b resident.Memory) int { return cmp.Compare(a.Total, b.Total) })
+	slices.SortFunc(runs, func(a, b resident.Memory) int { return cmp.Compare(a.Anonymous, b.Anonymous) })
 	middle := runs[len(runs)/2]
-	t.Logf("the median run holds %s in private memory and %s in pages of the binary", middle.Anonymous, middle.FileBacked())
-	totals := make([]resident.KiB, len(runs))
+	t.Logf("the median run holds %s in all, of which %s is pages of the binary that the system can reclaim", middle.Total, middle.FileBacked())
+	private := make([]resident.KiB, len(runs))
 	for i, run := range runs {
-		totals[i] = run.Total
+		private[i] = run.Anonymous
 	}
-	within(t, totals, limit)
+	within(t, private, limit)
 }
 
 type quantity interface {

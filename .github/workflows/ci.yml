@@ -25,6 +25,17 @@ jobs:
             experimental-features = nix-command flakes
       - run: nix develop --accept-flake-config -c just check
 
+  perf:
+    name: Memory, start time & syscalls
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+      - run: nix develop --accept-flake-config -c just test-perf
+
   nix:
     name: Nix build & flake check
     runs-on: ubuntu-latest
