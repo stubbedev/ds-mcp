@@ -339,6 +339,27 @@ too large for one result are cut in place with a `read_more` marker; call the
 as text and as MCP `structuredContent`; each source also exposes an MCP
 resource `ds://<source>/schema`.
 
+## Upgrading from 0.4
+
+0.5 is a rewrite in Go. The tools, flags and config format are the same; these
+answers and checks changed:
+
+- **Config:** a `.env` that cannot be parsed, a repeated JSON key, and a source
+  with both `dsn` and `uri` are errors. An empty or relative `XDG_CONFIG_HOME`
+  is ignored. `RUST_LOG` has no effect.
+- **Tools:** an unknown argument is an error. `read_more` takes the `pointer`
+  and `offset` of its marker. Describing a table that does not exist is an error.
+- **`query` refuses more:** `_refresh` and `_flush` over GET, and on Postgres
+  `crosstab`, `query_to_xml` and `ts_stat`, which run SQL they are given as text.
+- **Redaction masks more:** Redis hashes, error messages, and values next to
+  letters such as `é`.
+- **Redis:** `HGETALL` and `CONFIG GET` return objects instead of flat lists.
+- **ClickHouse:** an `https` DSN without a port means 8443, not 8123.
+- **SQL Server:** the certificate is also verified when the source uses separate
+  fields. `datetimeoffset` values are correct in UTC.
+- **HTTP:** each session has its own workspace and results, and the origin of a
+  request is checked by default.
+
 ## Develop
 
 ```sh

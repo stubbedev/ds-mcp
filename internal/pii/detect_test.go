@@ -174,7 +174,7 @@ var rustPatterns = map[config.Detector]*regexp.Regexp{
 	config.DetectAWSKey:     regexp.MustCompile(`\b(?:AKIA|ASIA|AIDA|AROA)[0-9A-Z]{16}\b`),
 }
 
-func FuzzShapesMatchRustPatternsOnASCII(f *testing.F) {
+func FuzzShapesMatchTheirPatternsOnASCII(f *testing.F) {
 	for _, seed := range []string{
 		email + " " + iban, spacedCard + "-" + ssn, phone + " " + jwt, pemHeader + awsKey,
 		"a@b.co.x_y %.-@..co", "GB29 NWBK 6016 1331 9268 19 is mine", "3782-822463-10005",
