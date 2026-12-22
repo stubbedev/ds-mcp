@@ -7,86 +7,93 @@ namespace Stubbedev\DsMcp;
 final class Binary
 {
     private const NAME = 'ds-mcp';
-    private const REPO = 'stubbedev/' . self::NAME;
 
-    private const TARGETS = [
-        'Linux' => ['x86_64' => 'x86_64-unknown-linux-musl', 'aarch64' => 'aarch64-unknown-linux-musl'],
-        'Darwin' => ['aarch64' => 'aarch64-apple-darwin'],
-        'Windows' => ['x86_64' => 'x86_64-pc-windows-msvc'],
-    ];
+    private const GOOS = ['Linux' => 'linux', 'Darwin' => 'darwin', 'Windows' => 'windows'];
 
-    private const ARCH = [
-        'x86_64' => 'x86_64',
-        'amd64' => 'x86_64',
-        'aarch64' => 'aarch64',
-        'arm64' => 'aarch64',
-    ];
+    private const GOARCH = ['x86_64' => 'amd64', 'amd64' => 'amd64', 'aarch64' => 'arm64', 'arm64' => 'arm64'];
+
+    public function __construct(
+        private readonly string $root,
+        private readonly string $osFamily,
+        private readonly string $machine,
+    ) {}
 
     public static function ensure(): string
     {
-        $dest = self::root() . '/bin/' . self::NAME . '-native' . self::exe();
+        return (new self(dirname(__DIR__, 3), PHP_OS_FAMILY, php_uname('m')))->install();
+    }
+
+    public function install(): string
+    {
+        $dest = "{$this->root}/bin/" . self::NAME . '-native' . $this->exe();
         if (self::present($dest)) {
             return $dest;
         }
-        $cached = self::cacheDir() . '/' . self::NAME . '_' . self::target() . self::exe();
+        $package = $this->package();
+        $target = $this->releasePlatform($package);
+        $cached = "{$this->cacheRoot()}/" . self::NAME . "/{$package['version']}/" . self::NAME . "_{$target}{$this->exe()}";
         if (!self::present($cached)) {
-            self::fetch($cached);
+            $this->fetch($package, $target, $cached);
         }
         self::place($cached, $dest);
 
         return $dest;
     }
 
-    private static function root(): string
+    private function windows(): bool
     {
-        return dirname(__DIR__, 3);
+        return $this->osFamily === 'Windows';
     }
 
-    private static function windows(): bool
+    private function exe(): string
     {
-        return PHP_OS_FAMILY === 'Windows';
+        return $this->windows() ? '.exe' : '';
     }
 
-    private static function exe(): string
+    /** @return array{version: string, releasePlatforms: list<string>, repository: array{url: string}} */
+    private function package(): array
     {
-        return self::windows() ? '.exe' : '';
+        $file = "{$this->root}/package.json";
+        $json = @file_get_contents($file);
+        if ($json === false) {
+            throw new \RuntimeException("Cannot read {$file}: " . self::lastError());
+        }
+
+        return json_decode($json, true, flags: JSON_THROW_ON_ERROR);
     }
 
-    private static function target(): string
+    /** @param array{releasePlatforms: list<string>, repository: array{url: string}} $package */
+    private function releasePlatform(array $package): string
     {
-        $machine = strtolower(php_uname('m'));
-        $target = self::TARGETS[PHP_OS_FAMILY][self::ARCH[$machine] ?? ''] ?? null;
-        if ($target === null) {
+        $target = (self::GOOS[$this->osFamily] ?? '') . '_' . (self::GOARCH[strtolower($this->machine)] ?? '');
+        if (!in_array($target, $package['releasePlatforms'], true)) {
             throw new \RuntimeException(sprintf(
-                'Unsupported platform %s/%s. Build from source (https://github.com/%s#install) and set DS_MCP_BINARY.',
-                PHP_OS_FAMILY,
-                $machine,
-                self::REPO,
+                'Unsupported platform %s/%s. Build from source (%s#install) and set DS_MCP_BINARY.',
+                $this->osFamily,
+                $this->machine,
+                self::repositoryUrl($package),
             ));
         }
 
         return $target;
     }
 
-    private static function version(): string
+    /** @param array{repository: array{url: string}} $package */
+    private static function repositoryUrl(array $package): string
     {
-        $file = self::root() . '/Cargo.toml';
-        $toml = (string) @file_get_contents($file);
-        if (!preg_match('/^version\s*=\s*"([^"]+)"/m', $toml, $m)) {
-            throw new \RuntimeException("Cannot read the version from {$file}");
-        }
-
-        return $m[1];
+        return preg_replace('/^git\+|\.git$/', '', $package['repository']['url']);
     }
 
-    private static function fetch(string $cached): void
+    /** @param array{version: string, repository: array{url: string}} $package */
+    private function fetch(array $package, string $target, string $cached): void
     {
-        $tag = 'v' . self::version();
-        $archive = sprintf('%s_%s_%s%s', self::NAME, $tag, self::target(), self::windows() ? '.zip' : '.tar.gz');
-        self::inTmpDir($cached, static function (string $tmp) use ($tag, $archive, $cached): void {
-            $file = self::fetchRelease($tag, $archive, $tmp);
-            $exe = self::NAME . self::exe();
-            if (self::windows()) {
+        $tag = "v{$package['version']}";
+        $release = self::repositoryUrl($package) . "/releases/download/{$tag}";
+        $archive = self::NAME . "_{$tag}_{$target}" . ($this->windows() ? '.zip' : '.tar.gz');
+        self::inTmpDir($cached, function (string $tmp) use ($release, $archive, $cached): void {
+            $file = self::fetchAsset($release, $archive, $tmp);
+            $exe = self::NAME . $this->exe();
+            if ($this->windows()) {
                 $zip = new \ZipArchive();
                 if ($zip->open($file) !== true || !$zip->extractTo($tmp, $exe)) {
                     throw new \RuntimeException("Cannot unpack {$archive}");
@@ -99,18 +106,13 @@ final class Binary
         });
     }
 
-    private static function cacheDir(): string
-    {
-        return self::cacheRoot() . '/' . self::NAME . '/' . self::version();
-    }
-
-    private static function cacheRoot(): string
+    private function cacheRoot(): string
     {
         $xdg = getenv('XDG_CACHE_HOME');
         if (is_string($xdg) && $xdg !== '') {
             return $xdg;
         }
-        [$var, $suffix] = match (PHP_OS_FAMILY) {
+        [$var, $suffix] = match ($this->osFamily) {
             'Windows' => ['LOCALAPPDATA', ''],
             'Darwin' => ['HOME', '/Library/Caches'],
             default => ['HOME', '/.cache'],
@@ -172,18 +174,17 @@ final class Binary
         }
     }
 
-    private static function fetchRelease(string $tag, string $asset, string $dir): string
+    private static function fetchAsset(string $release, string $asset, string $dir): string
     {
-        $base = sprintf('https://github.com/%s/releases/download/%s', self::REPO, $tag);
-        self::download("{$base}/checksums.txt", "{$dir}/checksums.txt");
+        self::download("{$release}/checksums.txt", "{$dir}/checksums.txt");
         $sums = (string) file_get_contents("{$dir}/checksums.txt");
         if (!preg_match('/^([0-9a-f]{64})\s+\*?' . preg_quote($asset, '/') . '$/m', $sums, $m)) {
-            throw new \RuntimeException("{$asset} is not listed in {$tag} checksums.txt");
+            throw new \RuntimeException("{$asset} is not listed in {$release}/checksums.txt");
         }
         $file = "{$dir}/{$asset}";
-        self::download("{$base}/{$asset}", $file);
+        self::download("{$release}/{$asset}", $file);
         if (!hash_equals($m[1], hash_file('sha256', $file))) {
-            throw new \RuntimeException("Checksum mismatch for {$asset} from {$tag}");
+            throw new \RuntimeException("Checksum mismatch for {$asset} from {$release}");
         }
 
         return $file;

@@ -6,11 +6,11 @@
 // launcher adds no per-message latency — it only relays signals and the exit
 // code. Nothing here may write to stdout: under stdio that is the MCP channel.
 import { spawn } from 'node:child_process';
-import { ensureBinary } from '../scripts/download.mjs';
+import { ensureBinary, thisInstall } from '../scripts/download.mjs';
 
 let bin;
 try {
-  bin = process.env.DS_MCP_BINARY || (await ensureBinary());
+  bin = process.env.DS_MCP_BINARY || (await ensureBinary(thisInstall));
 } catch (err) {
   console.error(`[ds-mcp] ${err.message}`);
   process.exit(1);

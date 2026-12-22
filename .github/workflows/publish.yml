@@ -4,149 +4,65 @@ on:
   push:
     tags:
       - "v*.*.*"
-  # A manual run builds every target; the publishing jobs only run for tags.
+  # A manual run builds and tests every asset; the publishing jobs only run for tags.
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
-    name: build ${{ matrix.target }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl }
-          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
-          - { os: macos-latest, target: aarch64-apple-darwin }
-          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+    name: build and test every asset
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          targets: ${{ matrix.target }}
+          persist-credentials: false
 
-      # No rust-cache here on purpose. GitHub scopes Actions caches by ref, so
-      # a cache written under refs/tags/v0.3.7 is unreadable from v0.3.8 — this
-      # matrix logged "No cache found" on every release and never once restored.
-      # Saving anyway cost ~2.5 GB per release out of the repo's hard 10 GB
-      # budget, evicting the master caches that the CI job actually hits.
-
-      # musl-gcc compiles the bundled C dependencies (SQLite, aws-lc, ring)
-      # for the static musl target.
-      - name: Install musl toolchain
-        if: endsWith(matrix.target, '-musl')
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
-
-      - name: Build
-        run: cargo build --release --locked --target ${{ matrix.target }}
-
-      # macOS has no static libSystem, so it is the one target left dynamic.
-      - name: Verify static linking
-        if: runner.os != 'macOS'
-        shell: bash
-        run: |
-          set -euo pipefail
-          dir="target/${{ matrix.target }}/release"
-          if [ "${RUNNER_OS}" = Windows ]; then
-            if grep -aqiE 'vcruntime[0-9]+\.dll|api-ms-win-crt-' "${dir}/ds-mcp.exe"; then
-              echo "ds-mcp.exe imports the dynamic MSVC C runtime" >&2
-              exit 1
-            fi
-            exit 0
-          fi
-          if readelf -lW "${dir}/ds-mcp" | grep -q INTERP || readelf -dW "${dir}/ds-mcp" | grep -q NEEDED; then
-            echo "ds-mcp is dynamically linked:" >&2
-            readelf -lW -dW "${dir}/ds-mcp" >&2
-            exit 1
-          fi
-          file "${dir}/ds-mcp"
-
-      - name: Package (unix)
-        if: runner.os != 'Windows'
-        run: |
-          base="ds-mcp_${GITHUB_REF_NAME}_${{ matrix.target }}"
-          mkdir -p dist
-          cp "target/${{ matrix.target }}/release/ds-mcp" dist/
-          (cd dist && tar -czf "${base}.tar.gz" ds-mcp && rm ds-mcp)
-
-      - name: Package (windows)
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          base="ds-mcp_${GITHUB_REF_NAME}_${{ matrix.target }}"
-          mkdir -p dist
-          cp "target/${{ matrix.target }}/release/ds-mcp.exe" dist/
-          (cd dist && 7z a "${base}.zip" ds-mcp.exe > /dev/null && rm ds-mcp.exe)
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v7
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:
-          name: ${{ matrix.target }}
-          path: dist/*
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Verify every version matches the tag
+        if: github.ref_type == 'tag'
+        run: nix develop --accept-flake-config -c just check-tag "$GITHUB_REF_NAME" check-versions
+
+      - name: Cross-compile and pack
+        run: nix develop --accept-flake-config -c just dist
+
+      - name: Install through npm and Composer on Alpine
+        run: nix develop --accept-flake-config -c just test-install
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
 
   release:
     name: publish release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          name: dist
           path: dist
-          merge-multiple: true
 
-      - uses: actions/checkout@v7
-        with:
-          path: repo
-
-      # MCP Bundles: one-click install in Claude Desktop (Settings ->
-      # Extensions). Each bundle is manifest.json + that platform's binary, so
-      # the desktop app needs no client JSON and no PATH fixing.
-      - name: Pack .mcpb bundles
-        run: |
-          set -euo pipefail
-          # Unpack into a scratch dir: dist/ is what gets attached to the
-          # release, and bare binaries do not belong there.
-          mkdir -p bin
-          for t in x86_64-unknown-linux-musl aarch64-unknown-linux-musl \
-                   aarch64-apple-darwin; do
-            tar -xzf "dist/ds-mcp_${GITHUB_REF_NAME}_${t}.tar.gz" -O > "bin/${t}"
-          done
-          unzip -p "dist/ds-mcp_${GITHUB_REF_NAME}_x86_64-pc-windows-msvc.zip" \
-            ds-mcp.exe > bin/x86_64-pc-windows-msvc.exe
-          pack() {
-            repo/packaging/mcpb/pack.sh "bin/$1" "$2" \
-              "dist/ds-mcp_${GITHUB_REF_NAME}_$1.mcpb"
-          }
-          pack x86_64-unknown-linux-musl   linux
-          pack aarch64-unknown-linux-musl  linux
-          pack aarch64-apple-darwin       darwin
-          repo/packaging/mcpb/pack.sh bin/x86_64-pc-windows-msvc.exe win32 \
-            "dist/ds-mcp_${GITHUB_REF_NAME}_x86_64-pc-windows-msvc.mcpb"
-
-      - name: Checksums
-        run: |
-          cd dist
-          sha256sum * > checksums.txt
-          cat checksums.txt
-
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v3
+      - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: dist/*
 
-  # Publishes the @stubbedev/ds-mcp wrapper: a launcher whose postinstall
-  # fetches this release's binary (scripts/download.mjs), so it must run after
-  # the release assets exist. Auth is npm trusted publishing (OIDC). npm can
-  # only trust a package that exists, so the very first publish goes through
-  # the NPM_TOKEN secret instead; delete that secret once the trusted
-  # publisher is configured and later runs use OIDC alone.
-  # Composer needs no job: Packagist reads composer.json from the tag.
+  # The postinstall fetches this release's binary, so the release assets must
+  # exist first. Auth is npm trusted publishing (OIDC). npm can only trust a
+  # package that exists, so the very first publish goes through the NPM_TOKEN
+  # secret instead. Composer needs no job: Packagist reads the tag.
   npm:
     name: publish npm wrapper
     needs: release
@@ -155,21 +71,14 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           registry-url: https://registry.npmjs.org
-
-      - name: Verify version matches tag
-        run: |
-          TAG="${GITHUB_REF_NAME#v}"
-          PKG="$(node -p "require('./package.json').version")"
-          if [ "$TAG" != "$PKG" ]; then
-            echo "Tag v$TAG does not match package.json version $PKG" >&2
-            exit 1
-          fi
 
       - name: Publish to npm
         env:
@@ -177,69 +86,30 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm publish --provenance --access public
 
-  # Regenerates the tap formula from this release's checksums and pushes it
-  # to stubbedev/homebrew-tap. Needs the HOMEBREW_TAP_TOKEN secret
-  # (fine-grained PAT, Contents: read/write on the tap repo only).
+  # HOMEBREW_TAP_TOKEN is a fine-grained PAT with Contents: read/write on the
+  # tap repository only.
   bump-tap:
     name: bump homebrew tap
     needs: release
     runs-on: ubuntu-latest
+    permissions: {}
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          name: dist
           path: dist
-          merge-multiple: true
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: stubbedev/homebrew-tap
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           path: tap
 
-      - name: Regenerate formula
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
-          # checksums.txt is only attached to the release, not uploaded as a
-          # workflow artifact — hash the downloaded tarballs directly.
-          sum() { sha256sum "dist/ds-mcp_${GITHUB_REF_NAME}_$1.tar.gz" | awk '{print $1}'; }
-          mkdir -p tap/Formula
-          cat > tap/Formula/ds-mcp.rb <<EOF
-          class DsMcp < Formula
-            desc "Multi-engine data-source MCP server (MySQL, Postgres, SQLite, MSSQL, ClickHouse, MongoDB, Redis)"
-            homepage "https://github.com/${GITHUB_REPOSITORY}"
-            version "${version}"
-            license "MIT"
-
-            on_macos do
-              on_arm do
-                url "${base}/ds-mcp_${GITHUB_REF_NAME}_aarch64-apple-darwin.tar.gz"
-                sha256 "$(sum aarch64-apple-darwin)"
-              end
-            end
-
-            on_linux do
-              if Hardware::CPU.arm?
-                url "${base}/ds-mcp_${GITHUB_REF_NAME}_aarch64-unknown-linux-musl.tar.gz"
-                sha256 "$(sum aarch64-unknown-linux-musl)"
-              else
-                url "${base}/ds-mcp_${GITHUB_REF_NAME}_x86_64-unknown-linux-musl.tar.gz"
-                sha256 "$(sum x86_64-unknown-linux-musl)"
-              end
-            end
-
-            def install
-              bin.install "ds-mcp"
-            end
-
-            test do
-              assert_match version.to_s, shell_output("#{bin}/ds-mcp --version")
-            end
-          end
-          EOF
-
       - name: Push formula
         run: |
+          set -euo pipefail
+          mkdir -p tap/Formula
+          cp dist/ds-mcp.rb tap/Formula/ds-mcp.rb
           cd tap
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

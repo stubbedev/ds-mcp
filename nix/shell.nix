@@ -14,6 +14,12 @@
         just
         git
         gh
+        jq
+        zip
+        nodejs
+        php
+        actionlint
+        shellcheck
       ];
 
       env = {

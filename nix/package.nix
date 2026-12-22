@@ -21,7 +21,8 @@
         ];
       };
 
-      vendorHash = lib.fakeHash;
+      proxyVendor = true;
+      vendorHash = "sha256-FqvpxYkB1EqwEMf82bjgWO2SklCMvi2yy2lymlDKJoU=";
       subPackages = ["."];
       ldflags = ["-s" "-w"];
       env.CGO_ENABLED = 0;

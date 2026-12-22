@@ -27,7 +27,7 @@ jobs:
         run: echo "version=$(nix --version | awk '{print $NF}')" >> "$GITHUB_OUTPUT"
       - uses: nix-community/cache-nix-action@v7
         with:
-          primary-key: nix-${{ steps.nix.outputs.version }}-${{ runner.os }}-${{ hashFiles('**/flake.lock', '**/Cargo.lock', '**/go.sum') }}
+          primary-key: nix-${{ steps.nix.outputs.version }}-${{ runner.os }}-${{ hashFiles('**/flake.lock', '**/go.sum') }}
           restore-prefixes-first-match: nix-${{ steps.nix.outputs.version }}-${{ runner.os }}-
           purge: true
           purge-prefixes: nix-${{ steps.nix.outputs.version }}-${{ runner.os }}-

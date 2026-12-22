@@ -1,8 +1,6 @@
 # Maintainer: Alexander Bugge Stage <alexander.bugge.stage@gmail.com>
-# Binary release of ds-mcp. Publish to AUR as ds-mcp-bin; update pkgver +
-# sha256sums from the release's checksums.txt.
 pkgname=ds-mcp-bin
-pkgver=0.2.0
+pkgver=__VERSION__
 pkgrel=1
 pkgdesc="Multi-engine data-source MCP server (MySQL/MariaDB, Postgres, SQLite, MSSQL, ClickHouse, MongoDB, Redis/Valkey, Elasticsearch/OpenSearch, Qdrant)"
 arch=('x86_64' 'aarch64')
@@ -10,10 +8,11 @@ url="https://github.com/stubbedev/ds-mcp"
 license=('MIT')
 provides=('ds-mcp')
 conflicts=('ds-mcp')
-source_x86_64=("$url/releases/download/v$pkgver/ds-mcp_v${pkgver}_x86_64-unknown-linux-musl.tar.gz")
-source_aarch64=("$url/releases/download/v$pkgver/ds-mcp_v${pkgver}_aarch64-unknown-linux-musl.tar.gz")
-sha256sums_x86_64=('2c15ea7155a90c866252aa053f0379eee5cc72fb7b978aacbc01dc3542f31959')
-sha256sums_aarch64=('722b451f6133f0e258f29e30bbbc8fd512e5ef88e6b03087273de9fa63c680fe')
+options=('!strip' '!debug')
+source_x86_64=("$url/releases/download/v$pkgver/ds-mcp_v${pkgver}_linux_amd64.tar.gz")
+source_aarch64=("$url/releases/download/v$pkgver/ds-mcp_v${pkgver}_linux_arm64.tar.gz")
+sha256sums_x86_64=('__SHA256_linux_amd64__')
+sha256sums_aarch64=('__SHA256_linux_arm64__')
 
 package() {
   install -Dm755 ds-mcp "$pkgdir/usr/bin/ds-mcp"

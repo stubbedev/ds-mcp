@@ -1,56 +1,53 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { chmod, copyFile, link, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, link, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, inflateRawSync } from 'node:zlib';
 
 const NAME = 'ds-mcp';
-const REPO = `stubbedev/${NAME}`;
 
-const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf-8'));
+const GOOS = { linux: 'linux', darwin: 'darwin', win32: 'windows' };
+const GOARCH = { x64: 'amd64', arm64: 'arm64' };
 
-const TARGETS = {
-  'linux:x64': 'x86_64-unknown-linux-musl',
-  'linux:arm64': 'aarch64-unknown-linux-musl',
-  'darwin:arm64': 'aarch64-apple-darwin',
-  'win32:x64': 'x86_64-pc-windows-msvc',
+export const thisInstall = {
+  root: dirname(dirname(fileURLToPath(import.meta.url))),
+  platform: process.platform,
+  arch: process.arch,
+  env: process.env,
 };
 
-const windows = process.platform === 'win32';
-const exe = windows ? '.exe' : '';
-
-export async function ensureBinary() {
-  const dest = join(root, 'bin', `${NAME}-native${exe}`);
+export async function ensureBinary(install) {
+  const exe = install.platform === 'win32' ? '.exe' : '';
+  const dest = join(install.root, 'bin', `${NAME}-native${exe}`);
   if (await present(dest)) return dest;
-  const cached = join(cacheDir(), `${NAME}_${target()}${exe}`);
-  if (!(await present(cached))) await fetchInto(cached);
+  const pkg = JSON.parse(await readFile(join(install.root, 'package.json'), 'utf8'));
+  const target = releasePlatform(pkg, install);
+  const cached = join(cacheRoot(install), NAME, pkg.version, `${NAME}_${target}${exe}`);
+  if (!(await present(cached))) await store(await fetchBinary(pkg, target), cached);
   await place(cached, dest);
   return dest;
 }
 
-function target() {
-  const key = `${process.platform}:${process.arch}`;
-  const t = TARGETS[key];
-  if (!t) {
+export function releasePlatform(pkg, { platform, arch }) {
+  const target = `${GOOS[platform]}_${GOARCH[arch]}`;
+  if (!pkg.releasePlatforms.includes(target)) {
     throw new Error(
-      `Unsupported platform ${key}. Build from source (https://github.com/${REPO}#install) and set DS_MCP_BINARY.`,
+      `Unsupported platform ${platform}/${arch}. Build from source (${repositoryUrl(pkg)}#install) and set DS_MCP_BINARY.`,
     );
   }
-  if (process.platform === 'linux' && !process.report?.getReport().header.glibcVersionRuntime) {
-    throw new Error(
-      `No prebuilt binary for musl linux. Build from source (https://github.com/${REPO}#install) and set DS_MCP_BINARY.`,
-    );
-  }
-  return t;
+  return target;
 }
 
-async function fetchInto(cached) {
+function repositoryUrl(pkg) {
+  return pkg.repository.url.replace(/^git\+/, '').replace(/\.git$/, '');
+}
+
+async function fetchBinary(pkg, target) {
   const tag = `v${pkg.version}`;
-  const archive = `${NAME}_${tag}_${target()}${windows ? '.zip' : '.tar.gz'}`;
-  const data = await fetchRelease(tag, archive);
-  await store(windows ? unzip(data, `${NAME}${exe}`) : untar(data, NAME), cached);
+  const windows = target.startsWith(`${GOOS.win32}_`);
+  const release = `${repositoryUrl(pkg)}/releases/download/${tag}`;
+  const data = await fetchAsset(release, `${NAME}_${tag}_${target}${windows ? '.zip' : '.tar.gz'}`);
+  return windows ? unzip(data, `${NAME}.exe`) : untar(data, NAME);
 }
 
 function untar(gz, name) {
@@ -88,15 +85,11 @@ function unzip(zip, name) {
   throw new Error(`${name} not found in release archive`);
 }
 
-function cacheDir() {
-  return join(cacheRoot(), NAME, pkg.version);
-}
-
-function cacheRoot() {
-  if (process.env.XDG_CACHE_HOME) return process.env.XDG_CACHE_HOME;
+function cacheRoot({ platform, env }) {
+  if (env.XDG_CACHE_HOME) return env.XDG_CACHE_HOME;
   const [variable, ...suffix] =
-    { win32: ['LOCALAPPDATA'], darwin: ['HOME', 'Library', 'Caches'] }[process.platform] ?? ['HOME', '.cache'];
-  const base = process.env[variable];
+    { win32: ['LOCALAPPDATA'], darwin: ['HOME', 'Library', 'Caches'] }[platform] ?? ['HOME', '.cache'];
+  const base = env[variable];
   if (!base) {
     throw new Error(`Cannot locate a cache directory: neither XDG_CACHE_HOME nor ${variable} is set`);
   }
@@ -133,17 +126,16 @@ async function tmpBeside(file) {
   return `${file}.${randomBytes(6).toString('hex')}.tmp`;
 }
 
-async function fetchRelease(tag, asset) {
-  const base = `https://github.com/${REPO}/releases/download/${tag}`;
-  const sums = (await get(`${base}/checksums.txt`)).toString('utf8');
+async function fetchAsset(release, asset) {
+  const sums = (await get(`${release}/checksums.txt`)).toString('utf8');
   const want = sums
     .split('\n')
     .map((line) => line.trim().split(/\s+\*?/))
     .find(([, file]) => file === asset)?.[0];
-  if (!want) throw new Error(`${asset} is not listed in ${tag} checksums.txt`);
-  const data = await get(`${base}/${asset}`);
+  if (!want) throw new Error(`${asset} is not listed in ${release}/checksums.txt`);
+  const data = await get(`${release}/${asset}`);
   if (createHash('sha256').update(data).digest('hex') !== want) {
-    throw new Error(`Checksum mismatch for ${asset} from ${tag}`);
+    throw new Error(`Checksum mismatch for ${asset} from ${release}`);
   }
   return data;
 }
