@@ -3,19 +3,23 @@ package mongo
 import (
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"iter"
 	"math"
 	"slices"
 	"strconv"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/x/bsonx/bsoncore"
 
 	"github.com/stubbedev/ds-mcp/internal/result"
 )
 
 const (
 	lastPlainYear = 9999
+	lengthBytes   = 4
 
 	oidKey           = "$oid"
 	codeKey          = "$code"
@@ -47,12 +51,11 @@ const (
 )
 
 func writeDocument(out *result.Encoder, document bson.Raw) error {
-	elements, err := elementsOf(document)
-	if err != nil {
-		return err
-	}
 	out.BeginObject()
-	for _, element := range elements {
+	for element, err := range elementsOf(document) {
+		if err != nil {
+			return err
+		}
 		out.Key(element.Key())
 		if err := writeValue(out, element.Value()); err != nil {
 			return err
@@ -62,12 +65,31 @@ func writeDocument(out *result.Encoder, document bson.Raw) error {
 	return nil
 }
 
-func elementsOf(document bson.Raw) ([]bson.RawElement, error) {
-	elements, err := document.Elements()
-	if err != nil {
-		return nil, fmt.Errorf("read a BSON document: %w", err)
+// elementsOf walks a document in place, where bson.Raw.Elements builds two slices of its elements.
+func elementsOf(document bson.Raw) iter.Seq2[bson.RawElement, error] {
+	return func(yield func(bson.RawElement, error) bool) {
+		if len(document) == 0 {
+			return
+		}
+		length, rest, ok := bsoncore.ReadLength(document)
+		for remaining := int(length) - lengthBytes; ok && remaining > 1; {
+			var element bsoncore.Element
+			if element, rest, ok = bsoncore.ReadElement(rest); !ok {
+				break
+			}
+			if err := element.Validate(); err != nil {
+				yield(nil, fmt.Errorf("read a BSON document: %w", err))
+				return
+			}
+			if !yield(bson.RawElement(element), nil) {
+				return
+			}
+			remaining -= len(element)
+		}
+		if !ok {
+			yield(nil, errors.New("read a BSON document: it is cut short"))
+		}
 	}
-	return elements, nil
 }
 
 func writeArray(out *result.Encoder, array bson.RawArray) error {

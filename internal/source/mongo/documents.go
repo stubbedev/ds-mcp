@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/x/bsonx/bsoncore"
 
 	"github.com/stubbedev/ds-mcp/internal/result"
 )
@@ -158,46 +159,44 @@ type columns struct {
 // columnsOf returns nil for a document that cannot be the first row of a table:
 // one without fields, or with a repeated field name.
 func columnsOf(document bson.Raw) (*columns, error) {
-	elements, err := elementsOf(document)
-	if err != nil {
-		return nil, err
+	c := &columns{positions: map[string]int{}}
+	for element, err := range elementsOf(document) {
+		if err != nil {
+			return nil, err
+		}
+		name := element.Key()
+		c.positions[name] = len(c.names)
+		c.names = append(c.names, name)
 	}
-	c := &columns{
-		names:     make([]string, len(elements)),
-		positions: make(map[string]int, len(elements)),
-		cells:     make([]bson.RawValue, len(elements)),
-	}
-	for i, element := range elements {
-		c.names[i] = element.Key()
-		c.positions[c.names[i]] = i
-	}
-	if len(elements) == 0 || len(c.positions) < len(elements) {
+	if len(c.names) == 0 || len(c.positions) < len(c.names) {
 		return nil, nil
 	}
+	c.cells = make([]bson.RawValue, len(c.names))
 	return c, nil
 }
 
 // arrange puts the values of a document into cells, in column order. It reports
 // false when the document has other fields than the columns.
 func (c *columns) arrange(document bson.Raw) (bool, error) {
-	elements, err := elementsOf(document)
-	if err != nil {
-		return false, err
-	}
-	if len(elements) != len(c.names) {
-		return false, nil
-	}
 	clear(c.cells)
-	for i, element := range elements {
-		name := element.Key()
-		position, known := i, true
-		if name != c.names[i] {
-			position, known = c.positions[name]
+	filled := 0
+	for element, err := range elementsOf(document) {
+		if err != nil {
+			return false, err
+		}
+		if filled == len(c.names) {
+			return false, nil
+		}
+		name := bsoncore.Element(element).KeyBytes()
+		position, known := filled, true
+		if string(name) != c.names[filled] {
+			position, known = c.positions[string(name)]
 		}
 		if !known || !c.cells[position].IsZero() {
 			return false, nil
 		}
 		c.cells[position] = element.Value()
+		filled++
 	}
-	return true, nil
+	return filled == len(c.names), nil
 }
