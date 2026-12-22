@@ -65,7 +65,7 @@ func TestText(t *testing.T) {
 	}{
 		{"redact masks only the spans", config.PIIRedact, note, maskedNote},
 		{"drop redacts spans in place", config.PIIDrop, note, maskedNote},
-		{"hash recorded from Rust", config.PIIHash, "mail a@b.co now", "mail sha256:80305c9bb1bb2480 now"},
+		{"hash recorded from 0.4", config.PIIHash, "mail a@b.co now", "mail sha256:80305c9bb1bb2480 now"},
 		{"bare value", config.PIIRedact, email, redacted},
 		{"clean text", config.PIIRedact, "nothing here", "nothing here"},
 		{
@@ -74,7 +74,7 @@ func TestText(t *testing.T) {
 			`invalid input syntax for type integer: "[redacted]"`,
 		},
 		{
-			"unlike Rust: iban whose candidate swallowed part of an email", config.PIIRedact,
+			"unlike 0.4: iban whose candidate swallowed part of an email", config.PIIRedact,
 			"BE68539007547034 alex@b.co", "[redacted] [redacted]",
 		},
 	}

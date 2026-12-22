@@ -57,9 +57,9 @@ func implementationUnderTest() (implementation, error) {
 }
 
 // perImplementation picks the golden for the few results that changed on purpose.
-func perImplementation(rust, port string) string {
+func perImplementation(baseline, port string) string {
 	if subject.baseline {
-		return rust
+		return baseline
 	}
 	return port
 }

@@ -247,8 +247,8 @@ func TestFlags(t *testing.T) {
 	}
 }
 
-// undeclaredOnRust removes what the Rust loader enforced or accepted without its schema saying so.
-var undeclaredOnRust = strings.NewReplacer("/sources required\n", "/sources\n", "/sources/*/uri\n", "")
+// undeclaredOnBaseline removes what the loader of the baseline enforced or accepted without its schema saying so.
+var undeclaredOnBaseline = strings.NewReplacer("/sources required\n", "/sources\n", "/sources/*/uri\n", "")
 
 func TestGenSchema(t *testing.T) {
 	t.Parallel()
@@ -256,7 +256,7 @@ func TestGenSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := perImplementation(undeclaredOnRust.Replace(string(golden)), string(golden))
+	want := perImplementation(undeclaredOnBaseline.Replace(string(golden)), string(golden))
 	dir := t.TempDir()
 	for _, args := range [][]string{{commandGenSchema}, {commandGenSchema, flagOutput, schemaFile}, {commandGenSchema, flagOutputShort, schemaFile}} {
 		if got := runToExit(t, launch{args: args, dir: dir}); got.code != 0 {
