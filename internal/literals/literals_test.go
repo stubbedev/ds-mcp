@@ -23,6 +23,8 @@ var homonyms = map[string]string{
 	"DUMP":        "an SQL keyword and a Redis command",
 	"EXEC":        "an SQL keyword and a Redis command",
 	"MEMORY":      "an SQL keyword and a Redis command",
+	"TIME":        "an SQL type and a Redis command",
+	"server":      "a log key and an ADO.NET key",
 	"SELECT":      "an SQL keyword and a Redis command",
 	"CONFIG":      "a DS_MCP_* variable and a Redis command",
 	"count":       "a MongoDB command and a member of the documents result",

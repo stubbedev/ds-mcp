@@ -101,13 +101,22 @@ func envNumber(variable, value string) (any, error) {
 func envBool(variable, value string) (any, error) { return parseEnvBool(variable, value) }
 
 func parseEnvBool(variable, value string) (bool, error) {
-	switch strings.ToLower(value) {
-	case "1", "true", "yes", "on":
-		return true, nil
-	case "0", "false", "no", "off":
-		return false, nil
+	parsed, known := ParseBool(value)
+	if !known {
+		return false, fmt.Errorf("%s=%q is not a boolean", variable, value)
 	}
-	return false, fmt.Errorf("%s=%q is not a boolean", variable, value)
+	return parsed, nil
+}
+
+func ParseBool(text string) (value, known bool) {
+	switch strings.ToLower(text) {
+	case "1", "true", "yes", "on":
+		return true, true
+	case "0", "false", "no", "off":
+		return false, true
+	default:
+		return false, false
+	}
 }
 
 func envList(_, value string) (any, error) {
