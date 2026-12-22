@@ -1,24 +1,27 @@
 {
-  perSystem =
-    { buildTools, pkgs, ... }:
-    {
-      devShells.default = pkgs.mkShell {
-        # Edition 2024; all lints live in Cargo.toml [lints.clippy], so the
-        # toolchain needs nothing extra configured.
-        packages =
-          (with pkgs; [
-            rustc
-            cargo
-            rustfmt
-            clippy
-            rust-analyzer
-            just
-          ])
-          ++ buildTools;
-        # rust-analyzer resolves std from here.
-        RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
-      };
+  perSystem = {
+    pkgs,
+    self',
+    ...
+  }: {
+    devShells.default = pkgs.mkShell {
+      inputsFrom = [self'.packages.default];
 
-      formatter = pkgs.nixfmt;
+      packages = with pkgs; [
+        gopls
+        golangci-lint
+        delve
+        just
+        git
+        gh
+      ];
+
+      env = {
+        CGO_ENABLED = 0;
+        GOTOOLCHAIN = "local";
+      };
     };
+
+    formatter = pkgs.alejandra;
+  };
 }

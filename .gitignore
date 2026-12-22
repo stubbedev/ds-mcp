@@ -1,11 +1,10 @@
-/target
+.worktrees
 /bin/*
 !/bin/cli.mjs
-# `nix build` output symlinks.
-/result
-/result-*
 /dist
 /node_modules
-
-# direnv
+/result
+/result-*
+*.test
+*.prof
 .direnv
