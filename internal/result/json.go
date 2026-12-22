@@ -10,7 +10,11 @@ import (
 	"slices"
 )
 
-const columnNameKey = "name"
+const (
+	MediaType = "application/json"
+
+	columnNameKey = "name"
+)
 
 type jsonInput struct {
 	buffer  bytes.Buffer

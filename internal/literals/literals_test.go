@@ -19,17 +19,21 @@ const moduleRoot = "../.."
 
 // homonyms are spelled alike but mean different things, so each owner names its own.
 var homonyms = map[string]string{
-	"BY":       "an SQL keyword and a Redis option",
-	"DUMP":     "an SQL keyword and a Redis command",
-	"EXEC":     "an SQL keyword and a Redis command",
-	"MEMORY":   "an SQL keyword and a Redis command",
-	"SELECT":   "an SQL keyword and a Redis command",
-	"CONFIG":   "a DS_MCP_* variable and a Redis command",
-	"count":    "a MongoDB command and a member of the documents result",
-	"docker":   "the docker command and a config field",
-	"port":     "a docker subcommand and a config field",
-	"columns":  "the PII column patterns of a source and the columns of a result",
-	"readonly": "a source setting and a ClickHouse setting",
+	"BY":          "an SQL keyword and a Redis option",
+	"DUMP":        "an SQL keyword and a Redis command",
+	"EXEC":        "an SQL keyword and a Redis command",
+	"MEMORY":      "an SQL keyword and a Redis command",
+	"SELECT":      "an SQL keyword and a Redis command",
+	"CONFIG":      "a DS_MCP_* variable and a Redis command",
+	"count":       "a MongoDB command and a member of the documents result",
+	"docker":      "the docker command and a config field",
+	"port":        "a docker subcommand and a config field",
+	"collection":  "a MongoDB command field and the schema member of Qdrant",
+	"collections": "the schema member of MongoDB and a Qdrant path segment",
+	"http":        "a transport and a URL scheme",
+	"source":      "a log key and an Elasticsearch parameter",
+	"columns":     "the PII column patterns of a source and the columns of a result",
+	"readonly":    "a source setting and a ClickHouse setting",
 }
 
 type site struct {

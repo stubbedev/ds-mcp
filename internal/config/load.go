@@ -15,6 +15,8 @@ import (
 const (
 	AppName        = "ds-mcp"
 	DotenvFileName = ".env"
+
+	logSource = "source"
 )
 
 type Loader struct {
@@ -96,7 +98,7 @@ func (l *Loader) loadGlobalFile(path string) (*Config, error) {
 func (l *Loader) merge(file, env *Config) {
 	for _, name := range env.names() {
 		if _, clash := file.Sources[name]; clash {
-			l.log.Warn("the environment overrides the config file source of the same name", "source", name)
+			l.log.Warn("the environment overrides the config file source of the same name", logSource, name)
 		}
 		file.Sources[name] = env.Sources[name]
 	}
