@@ -25,9 +25,10 @@ const (
 	maxActionDepth   = 1
 	typedActionDepth = 2
 
-	indexList   = "indices"
-	collections = "collections"
-	points      = "points"
+	indexList     = "indices"
+	collections   = "collections"
+	points        = "points"
+	oneCollection = "collection"
 
 	bodyParameter     = "source"
 	bodyTypeParameter = "source_content_type"
@@ -118,7 +119,7 @@ var dialects = map[config.Engine]dialect{
 	config.OpenSearch:    searchDialect,
 	config.Qdrant: {
 		keyHeader:           "Api-Key",
-		one:                 "collection",
+		one:                 oneCollection,
 		many:                collections,
 		narrower:            "a smaller `limit` or fewer fields in `with_payload` and `with_vector`",
 		list:                target{segments: []string{collections}},

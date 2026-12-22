@@ -48,6 +48,8 @@ type Encoder struct {
 
 type container uint8
 
+const tableName = "table"
+
 const (
 	object container = iota
 	array
@@ -56,7 +58,7 @@ const (
 )
 
 func (c container) String() string {
-	return [...]string{object: "object", array: "array", rowList: "table", row: "row"}[c]
+	return [...]string{object: "object", array: "array", rowList: tableName, row: "row"}[c]
 }
 
 func (c container) brackets() (opening, closing byte) {

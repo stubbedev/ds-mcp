@@ -14,7 +14,10 @@ import (
 	"github.com/stubbedev/ds-mcp/internal/config"
 )
 
-const NetworkTCP = "tcp"
+const (
+	NetworkTCP  = "tcp"
+	NetworkUnix = "unix"
+)
 
 const (
 	logServer    = "server"

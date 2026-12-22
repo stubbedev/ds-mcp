@@ -19,6 +19,7 @@ const (
 	memory         = "MEMORY"
 	ping           = "PING"
 	selectDatabase = "SELECT"
+	serverTime     = "TIME"
 	ttl            = "TTL"
 	typeOf         = "TYPE"
 )
@@ -122,15 +123,15 @@ var commandRules = rules{
 	"EVALSHA_RO": {access: reads},
 	"FCALL_RO":   {access: reads},
 
-	"OBJECT":  {access: reads},
-	info:      {access: reads},
-	ping:      {access: reads},
-	"ECHO":    {access: reads},
-	"TIME":    {access: reads},
-	"COMMAND": {access: reads},
-	dump:      {access: reads},
-	"TOUCH":   {access: reads},
-	"LCS":     {access: reads},
+	"OBJECT":   {access: reads},
+	info:       {access: reads},
+	ping:       {access: reads},
+	"ECHO":     {access: reads},
+	serverTime: {access: reads},
+	"COMMAND":  {access: reads},
+	dump:       {access: reads},
+	"TOUCH":    {access: reads},
+	"LCS":      {access: reads},
 
 	configuration: {subcommands: rules{
 		get:  {access: reads, layout: (*writer).members},

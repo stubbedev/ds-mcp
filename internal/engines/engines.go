@@ -11,13 +11,20 @@ import (
 	"github.com/stubbedev/ds-mcp/internal/registry"
 	"github.com/stubbedev/ds-mcp/internal/source"
 	"github.com/stubbedev/ds-mcp/internal/source/mongo"
+	"github.com/stubbedev/ds-mcp/internal/source/mysql"
+	"github.com/stubbedev/ds-mcp/internal/source/postgres"
 	"github.com/stubbedev/ds-mcp/internal/source/redis"
 	"github.com/stubbedev/ds-mcp/internal/source/rest"
+	"github.com/stubbedev/ds-mcp/internal/source/sqlite"
 )
 
 type constructor func(config.Source, dial.Dialer, *slog.Logger) (source.Source, error)
 
 var constructors = map[config.Engine]constructor{
+	config.MySQL:         logging(mysql.New),
+	config.MariaDB:       logging(mysql.New),
+	config.Postgres:      logging(postgres.New),
+	config.SQLite:        silent(sqlite.New),
 	config.MongoDB:       silent(mongo.New),
 	config.Redis:         silent(redis.New),
 	config.Valkey:        silent(redis.New),

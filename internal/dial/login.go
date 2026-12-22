@@ -19,7 +19,6 @@ import (
 
 const (
 	agentSocketVariable = "SSH_AUTH_SOCK"
-	agentNetwork        = "unix"
 	sshDirectoryName    = ".ssh"
 )
 
@@ -92,7 +91,7 @@ func (l login) agent(ctx context.Context) (ssh.AuthMethod, error) {
 		return nil, agentError(errNotSet)
 	}
 	var dialer net.Dialer
-	conn, err := dialer.DialContext(ctx, agentNetwork, socket)
+	conn, err := dialer.DialContext(ctx, NetworkUnix, socket)
 	if err != nil {
 		return nil, agentError(err)
 	}
