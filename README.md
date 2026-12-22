@@ -15,7 +15,7 @@ clients over stdio or streamable HTTP, behind a single unified tool surface.
 ```sh
 npx -y @stubbedev/ds-mcp@latest serve   # npm — nothing to install up front
 npm install -g @stubbedev/ds-mcp        # npm — global `ds-mcp` on PATH
-composer require --dev stubbedev/ds-mcp # Composer — see below for the binary path
+composer require --dev stubbedev/ds-mcp # Composer — run it as vendor/bin/ds-mcp
 brew install stubbedev/tap/ds-mcp       # Homebrew (macOS / Linux)
 go install github.com/stubbedev/ds-mcp@latest   # needs Go 1.27
 nix build .#default                     # via the flake
@@ -23,39 +23,26 @@ nix build .#default                     # via the flake
 
 Every route runs the same native binary; the npm and Composer packages are
 thin launchers around it. Both fetch the binary for your platform from the
-GitHub release matching the installed version at install time, verify it
-against the release checksums and place it inside the package; if that
-download did not happen (offline, or the Composer plugin was declined), the
-launcher fetches it on first run. Both cover linux-x64/arm64, macOS arm64
-and windows-x64. The Linux binaries are static, so they run on any
-distribution, NixOS and Alpine included. Set `DS_MCP_SKIP_DOWNLOAD=1` to skip the
-install-time download, or `DS_MCP_BINARY` to run your own build instead.
+GitHub release matching the installed version and verify it against the release
+checksums: npm at install time, or on first run if that did not happen
+(offline, `--ignore-scripts`, `DS_MCP_SKIP_DOWNLOAD=1`), Composer on first run.
+Both cover linux-x64/arm64, macOS arm64 and windows-x64. The Linux binaries are
+static, so they run on any distribution, NixOS and Alpine included. Set
+`DS_MCP_BINARY` to run your own build instead.
 
 Each release's binary is downloaded once per user, into
 `$XDG_CACHE_HOME/ds-mcp/<version>/` (by default `~/.cache` on Linux,
-`~/Library/Caches` on macOS, `%LOCALAPPDATA%` on Windows), and hardlinked into
-every install, or copied where the install is on another filesystem. Further
-projects and git worktrees on the same version install without downloading
-anything. Delete old version directories to reclaim their space; installs keep
-their own link.
+`~/Library/Caches` on macOS, `%LOCALAPPDATA%` on Windows). Composer installs run
+it from there; npm installs hardlink it, or copy it where the install is on
+another filesystem. Further projects and git worktrees on the same version do
+not download anything. Delete old version directories to reclaim their space.
 
-The Composer package is a plugin, so Composer asks once whether to trust it.
-For non-interactive installs (CI, provisioning), allow it up front:
-
-```sh
-composer config allow-plugins.stubbedev/ds-mcp true          # per project
-composer global config allow-plugins.stubbedev/ds-mcp true   # per user
-```
-
-The install prints the binary's path. MCP clients can run that native binary
-directly, keeping PHP out of the request path, or go through the launcher:
-
-| Composer install | native binary (no PHP at runtime) | PHP launcher |
-|---|---|---|
-| per project | `vendor/stubbedev/ds-mcp/bin/ds-mcp-native` | `vendor/bin/ds-mcp` |
-| per user | `$(composer global config home)/vendor/stubbedev/ds-mcp/bin/ds-mcp-native` | `$(composer global config bin-dir --absolute)/ds-mcp` |
-
-On Windows the binary is `ds-mcp-native.exe`.
+With Composer the command is `vendor/bin/ds-mcp`, or
+`$(composer global config bin-dir --absolute)/ds-mcp` for a global install. PHP
+only starts the binary: with `ext-pcntl` the binary replaces the PHP process,
+without it PHP waits in the background. To download ahead of time, in an image
+build for example, run `vendor/bin/ds-mcp --version` as the user that will run
+the server.
 
 Prebuilt binaries are also attached to [GitHub releases](../../releases). For
 Claude Desktop, install the platform `.mcpb` from the same release (Settings →
@@ -68,7 +55,7 @@ Claude Code:
 
 ```sh
 claude mcp add datastore -- npx -y @stubbedev/ds-mcp@latest serve   # via npm
-claude mcp add datastore -- "$PWD/vendor/stubbedev/ds-mcp/bin/ds-mcp-native" serve   # via Composer
+claude mcp add datastore -- "$PWD/vendor/bin/ds-mcp" serve          # via Composer
 claude mcp add datastore -- ds-mcp serve                            # binary on PATH (brew, go install, npm -g)
 ```
 
@@ -86,7 +73,7 @@ project's `.mcp.json`, …):
 }
 ```
 
-In a PHP project, point it at the binary Composer installed instead — a
+In a PHP project, point it at the launcher Composer installed instead — a
 project-scoped `.mcp.json` next to `composer.json` pairs well with a
 [`.ds-mcp.json`](#configure) in the same directory:
 
@@ -94,7 +81,7 @@ project-scoped `.mcp.json` next to `composer.json` pairs well with a
 {
   "mcpServers": {
     "datastore": {
-      "command": "vendor/stubbedev/ds-mcp/bin/ds-mcp-native",
+      "command": "vendor/bin/ds-mcp",
       "args": ["serve"]
     }
   }
@@ -347,6 +334,9 @@ answers and checks changed:
 - **Config:** a `.env` that cannot be parsed, a repeated JSON key, and a source
   with both `dsn` and `uri` are errors. An empty or relative `XDG_CONFIG_HOME`
   is ignored. `RUST_LOG` has no effect.
+- **Composer:** the package is no longer a plugin and downloads on first run. Point
+  clients at `vendor/bin/ds-mcp`; `vendor/stubbedev/ds-mcp/bin/ds-mcp-native` is
+  gone, and so is the need for an `allow-plugins` entry.
 - **Tools:** an unknown argument is an error. `read_more` takes the `pointer`
   and `offset` of its marker. Describing a table that does not exist is an error.
 - **`query` refuses more:** `_refresh` and `_flush` over GET, and on Postgres

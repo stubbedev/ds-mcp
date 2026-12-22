@@ -71,9 +71,8 @@ foreach ([
         $published,
         static function (string $root, string $cached) use ($os, $machine): void {
             $bin = (new Binary($root, $os, $machine))->install();
-            same("{$root}/bin/ds-mcp-native", $bin, 'path');
-            same(BINARY, file_get_contents($bin), 'installed binary');
-            same(BINARY, file_get_contents($cached), 'cached binary');
+            same($cached, $bin, 'path');
+            same(BINARY, file_get_contents($bin), 'cached binary');
             same(0755, fileperms($bin) & 0777, 'mode');
         },
     );
@@ -99,6 +98,18 @@ foreach ([['Darwin', 'x86_64'], ['Windows', 'ARM64'], ['BSD', 'amd64'], ['Linux'
     );
 }
 
+$tests['a package that cannot be written runs from the cache, without a second download'] = static fn() => inRelease(
+    'linux_amd64',
+    $published,
+    static function (string $root, string $cached): void {
+        chmod($root, 0555);
+        same($cached, (new Binary($root, 'Linux', 'x86_64'))->install(), 'first path');
+        run('rm', '-r', dirname($root) . '/releases');
+        same($cached, (new Binary($root, 'Linux', 'x86_64'))->install(), 'second path');
+        chmod($root, 0755);
+    },
+);
+
 $tests['a wrong checksum installs nothing'] = static fn() => inRelease(
     'linux_amd64',
     static fn(): string => str_repeat('0', 64),
@@ -106,7 +117,6 @@ $tests['a wrong checksum installs nothing'] = static fn() => inRelease(
         $error = errorOf(static fn() => (new Binary($root, 'Linux', 'x86_64'))->install());
         same(true, str_starts_with((string) $error, 'Checksum mismatch for ds-mcp_v1.2.3_linux_amd64.tar.gz'), (string) $error);
         same(false, file_exists($cached), 'cached binary exists');
-        same(false, file_exists("{$root}/bin/ds-mcp-native"), 'installed binary exists');
     },
 );
 

@@ -25,19 +25,14 @@ final class Binary
 
     public function install(): string
     {
-        $dest = "{$this->root}/bin/" . self::NAME . '-native' . $this->exe();
-        if (self::present($dest)) {
-            return $dest;
-        }
         $package = $this->package();
         $target = $this->releasePlatform($package);
         $cached = "{$this->cacheRoot()}/" . self::NAME . "/{$package['version']}/" . self::NAME . "_{$target}{$this->exe()}";
         if (!self::present($cached)) {
             $this->fetch($package, $target, $cached);
         }
-        self::place($cached, $dest);
 
-        return $dest;
+        return $cached;
     }
 
     private function windows(): bool
@@ -128,19 +123,6 @@ final class Binary
     private static function present(string $file): bool
     {
         return is_file($file) && filesize($file) > 0;
-    }
-
-    private static function place(string $cached, string $dest): void
-    {
-        $tmp = self::tmpBeside($dest);
-        try {
-            if (!@link($cached, $tmp) && !@copy($cached, $tmp)) {
-                throw new \RuntimeException("Cannot link or copy {$cached} to {$tmp}: " . self::lastError());
-            }
-            self::commit($tmp, $dest);
-        } finally {
-            @unlink($tmp);
-        }
     }
 
     private static function commit(string $tmp, string $dest): void
