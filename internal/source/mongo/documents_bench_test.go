@@ -13,7 +13,7 @@ import (
 
 const (
 	benchDocuments       = 1000
-	maxAllocsPerDocument = 26
+	maxAllocsPerDocument = 3
 )
 
 func uniformDocuments(tb testing.TB) []bson.Raw {

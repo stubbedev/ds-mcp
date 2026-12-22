@@ -19,8 +19,8 @@ var benchStatements = []struct {
 	name, sql string
 	maxAllocs float64
 }{
-	{"small", "SELECT id FROM users WHERE id = 1", 32},
-	{"typical", typicalRead, 250},
+	{"small", "SELECT id FROM users WHERE id = 1", 24},
+	{"typical", typicalRead, 140},
 	{"large", "SELECT id FROM users WHERE id IN (1" + strings.Repeat(", 9912831", 5000) + ")", 11_000},
 }
 

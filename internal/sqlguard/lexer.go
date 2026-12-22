@@ -61,7 +61,7 @@ const (
 	compatibilityForms = '\ufb00'
 
 	lowerCaseBit  = 0x20
-	bytesPerToken = 4
+	bytesPerToken = 2
 
 	openParen  = "("
 	closeParen = ")"
@@ -231,22 +231,22 @@ func (s *scanner) delimited(d delimiter, open int) error {
 	if d.kind == literal && s.afterEscape {
 		return errors.New("a string directly after an E'' string")
 	}
-	var text strings.Builder
-	for i := open + 1; i < len(s.sql); i++ {
+	var unescaped strings.Builder
+	copied := open + 1
+	for i := copied; i < len(s.sql); i++ {
 		char := s.sql[i]
 		switch {
-		case char == backslash && d.backslash:
+		case char == backslash && d.backslash, char == d.closing && d.doubled && i+1 < len(s.sql) && s.sql[i+1] == d.closing:
+			unescaped.WriteString(s.sql[copied:i])
 			i++
-			if i < len(s.sql) {
-				text.WriteByte(s.sql[i])
+			copied = i
+		case char == d.closing:
+			text := s.sql[copied:i]
+			if unescaped.Len() > 0 {
+				unescaped.WriteString(text)
+				text = unescaped.String()
 			}
-		case char != d.closing:
-			text.WriteByte(char)
-		case d.doubled && i+1 < len(s.sql) && s.sql[i+1] == d.closing:
-			i++
-			text.WriteByte(char)
-		default:
-			s.emit(d.kind, text.String(), i+1)
+			s.emit(d.kind, text, i+1)
 			return nil
 		}
 	}
@@ -325,6 +325,9 @@ func (s *scanner) word(end int) error {
 
 func (s *scanner) wordEnd(start int) int {
 	for i, r := range s.sql[start:] {
+		if r < utf8.RuneSelf && plainWordBytes[r] {
+			continue
+		}
 		extra := s.wordPart
 		if i == 0 && start == s.pos {
 			extra = s.wordStart
@@ -371,11 +374,19 @@ func numberEnd(sql string, start int) int {
 	return end
 }
 
-func isDigit(char byte) bool { return strings.IndexByte(decimalDigits, char) >= 0 }
+func isDigit(char byte) bool { return '0' <= char && char <= '9' }
+
+var plainWordBytes = func() (table [utf8.RuneSelf]bool) {
+	for char := range table {
+		letter := char | lowerCaseBit
+		table[char] = char == underscore || isDigit(byte(char)) || (letter >= 'a' && letter <= 'z')
+	}
+	return table
+}()
 
 func isWordRune(r rune) bool {
 	if r < utf8.RuneSelf {
-		return r == underscore || strings.ContainsRune(decimalDigits, r) || (r|lowerCaseBit >= 'a' && r|lowerCaseBit <= 'z')
+		return plainWordBytes[r]
 	}
 	return unicode.IsLetter(r) && r < compatibilityForms &&
 		unicode.ToUpper(r) >= utf8.RuneSelf && unicode.ToLower(r) >= utf8.RuneSelf

@@ -3,6 +3,7 @@ package sqlguard
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 var (
@@ -119,7 +120,11 @@ func refuseVerb(c cursor) error {
 	return nil
 }
 
+// refuseAlternates has nothing to do without a backslash: the alternates differ in nothing else.
 func (g grammar) refuseAlternates(sql string) error {
+	if strings.IndexByte(sql, backslash) < 0 {
+		return nil
+	}
 	for _, alternate := range g.alternates {
 		tokens, err := alternate.scan(sql)
 		if errors.Is(err, errUnterminated) && !hasStatementEnd(tokens) {
