@@ -49,7 +49,8 @@ func isBase64URL(c byte) bool { return isWordByte(c) || c == '-' }
 const (
 	pemBegin      = "-----BEGIN "
 	pemPrivateKey = "PRIVATE KEY"
-	pemEnd        = "-----"
+	pemEnd        = "-----END "
+	pemDashes     = "-----"
 )
 
 func nextPrivateKey(s string, from int) (span, bool) {
@@ -60,13 +61,35 @@ func nextPrivateKey(s string, from int) (span, bool) {
 		}
 		start := i + offset
 		i = start + len(pemBegin)
-		labelEnd := skipBytes(s, i, isPEMLabel)
-		algorithm, found := strings.CutSuffix(s[i:labelEnd], pemPrivateKey)
-		named := len(algorithm) > 1 && strings.HasSuffix(algorithm, " ")
-		if found && (algorithm == "" || named) && strings.HasPrefix(s[labelEnd:], pemEnd) {
-			return span{start, labelEnd + len(pemEnd)}, true
+		if labelEnd := privateKeyLabelEnd(s, i); labelEnd != noMatch {
+			return span{start, privateKeyEnd(s, labelEnd)}, true
 		}
 	}
+}
+
+// privateKeyEnd is the end of the text for a key that was cut off.
+func privateKeyEnd(s string, i int) int {
+	for {
+		offset := strings.Index(s[i:], pemEnd)
+		if offset < 0 {
+			return len(s)
+		}
+		i += offset + len(pemEnd)
+		if labelEnd := privateKeyLabelEnd(s, i); labelEnd != noMatch {
+			return labelEnd
+		}
+	}
+}
+
+// privateKeyLabelEnd is the end of the line whose label starts at i.
+func privateKeyLabelEnd(s string, i int) int {
+	labelEnd := skipBytes(s, i, isPEMLabel)
+	algorithm, found := strings.CutSuffix(s[i:labelEnd], pemPrivateKey)
+	named := len(algorithm) > 1 && strings.HasSuffix(algorithm, " ")
+	if found && (algorithm == "" || named) && strings.HasPrefix(s[labelEnd:], pemDashes) {
+		return labelEnd + len(pemDashes)
+	}
+	return noMatch
 }
 
 func isPEMLabel(c byte) bool { return isUpper(c) || isDigit(c) || c == ' ' }

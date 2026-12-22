@@ -1,11 +1,13 @@
 package pii
 
 import (
+	"slices"
 	"unicode"
 	"unicode/utf8"
 )
 
 const (
+	// digitClass is also the width of a digit.
 	digitClass uint8 = 1 << iota
 	letterClass
 	underscoreClass
@@ -79,19 +81,66 @@ func skipBytes(s string, i int, class func(byte) bool) int {
 	return i
 }
 
+const (
+	decimalBase = 10
+	// nonASCIIDigitLead is the first byte of the first digit outside ASCII, U+0660.
+	nonASCIIDigitLead = 0xD9
+)
+
+// zeros has the zero of each script, in order. Its other digits follow it.
+var zeros = func() []rune {
+	var zeros []rune
+	for _, r := range unicode.Nd.R16 {
+		for zero := rune(r.Lo); zero <= rune(r.Hi); zero += decimalBase {
+			zeros = append(zeros, zero)
+		}
+	}
+	for _, r := range unicode.Nd.R32 {
+		for zero := rune(r.Lo); zero <= rune(r.Hi); zero += decimalBase {
+			zeros = append(zeros, zero)
+		}
+	}
+	return zeros
+}()
+
 func digitWidth(s string, i int) int {
 	if i >= len(s) {
 		return 0
 	}
-	if s[i] < utf8.RuneSelf {
-		if isDigit(s[i]) {
-			return 1
-		}
-		return 0
+	if s[i] < nonASCIIDigitLead {
+		return int(classes[s[i]] & digitClass)
 	}
+	_, width := nonASCIIDigit(s, i)
+	return width
+}
+
+// digitValue has width 0 when there is no digit at i.
+func digitValue(s string, i int) (value, width int) {
+	if i >= len(s) {
+		return 0, 0
+	}
+	if s[i] < nonASCIIDigitLead {
+		return int(s[i] - '0'), int(classes[s[i]] & digitClass)
+	}
+	return nonASCIIDigit(s, i)
+}
+
+func nonASCIIDigit(s string, i int) (value, width int) {
 	r, width := utf8.DecodeRuneInString(s[i:])
-	if unicode.Is(unicode.Nd, r) {
-		return width
+	at, found := slices.BinarySearch(zeros, r)
+	if !found {
+		at--
 	}
-	return 0
+	if value := int(r - zeros[at]); value < decimalBase {
+		return value, width
+	}
+	return 0, 0
+}
+
+// characterValue is the value of a letter or digit as an IBAN counts them.
+func characterValue(s string, i int) (value, width int) {
+	if hasByte(s, i, isLetter) {
+		return int(s[i]|0x20-'a') + decimalBase, 1
+	}
+	return digitValue(s, i)
 }

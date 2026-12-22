@@ -296,7 +296,7 @@ every value detector.
 | `pii` field | what |
 |---|---|
 | `columns` | case-insensitive globs over returned column/field names, optionally qualified `table.column` — a qualified pattern only fires when the payload names that relation (parsed from the SQL, the mongo collection, or the REST path); omit to keep the built-ins |
-| `values` | value detectors scanned in any string: `email` · `credit_card` (Luhn) · `iban` (ISO 13616 mod-97) · `ssn` (SSA blocks) · `phone` (E.164) · `jwt` · `private_key` · `aws_key`; `[]` turns scanning off; omit to keep all |
+| `values` | value detectors scanned in any string: `email` · `credit_card` (Luhn) · `iban` (ISO 13616 mod-97) · `ssn` (SSA blocks) · `phone` (E.164) · `jwt` · `private_key` (the whole PEM block) · `aws_key`; `[]` turns scanning off; omit to keep all |
 | `mode` | `redact` → `"[redacted]"` (default) · `hash` → stable `sha256:` prefix · `drop` → the field disappears |
 
 Formats with a check digit are verified, not shape-matched, and shape-only
@@ -351,8 +351,9 @@ answers and checks changed:
   and `offset` of its marker. Describing a table that does not exist is an error.
 - **`query` refuses more:** `_refresh` and `_flush` over GET, and on Postgres
   `crosstab`, `query_to_xml` and `ts_stat`, which run SQL they are given as text.
-- **Redaction masks more:** Redis hashes, error messages, and values next to
-  letters such as `é`.
+- **Redaction masks more:** Redis hashes, error messages, the body of a private
+  key, numbers in the digits of any script, card numbers and IBANs next to other
+  groups of four, and values next to letters such as `é`.
 - **`execute` returns rows:** what `RETURNING`, `OUTPUT`, `CALL` or a `SELECT`
   yields is in `returned`. `COPY ... FROM STDIN` and `TO STDOUT` are refused. On
   SQL Server, `rows_affected` no longer counts `DECLARE` and `SET`.

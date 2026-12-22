@@ -1,6 +1,7 @@
 package pii
 
 const (
+	ibanCountryLen    = 2
 	ibanCheckDigits   = 2
 	ibanGroupLen      = 4
 	minIBANGroups     = 2
@@ -23,11 +24,13 @@ func nextIBAN(s string, from int) (span, bool) {
 	return span{}, false
 }
 
-func matchIBAN(s string, i int) int {
-	if !hasByte(s, i+1, isLetter) {
+// matchIBAN returns the end of the longest valid number, because the words after
+// one can look like more of its groups.
+func matchIBAN(s string, start int) int {
+	if !hasByte(s, start+1, isLetter) {
 		return noMatch
 	}
-	i = skipDigits(s, i+2, ibanCheckDigits)
+	i := skipDigits(s, start+ibanCountryLen, ibanCheckDigits)
 	if i == noMatch {
 		return noMatch
 	}
@@ -35,10 +38,11 @@ func matchIBAN(s string, i int) int {
 	for groups := 0; ; groups++ {
 		groupEnd, length := alphanumericGroup(s, i)
 		if groups >= minIBANGroups {
-			if 0 < length && length < ibanGroupLen && isBoundary(s, groupEnd) {
-				end = groupEnd
-			} else if isBoundary(s, i) {
+			if isBoundary(s, i) && validIBAN(s[start:i]) {
 				end = i
+			}
+			if 0 < length && length < ibanGroupLen && isBoundary(s, groupEnd) && validIBAN(s[start:groupEnd]) {
+				end = groupEnd
 			}
 		}
 		if groups == maxIBANGroups || length < ibanGroupLen {
@@ -52,40 +56,51 @@ func alphanumericGroup(s string, i int) (end, length int) {
 	if i < len(s) && s[i] == ' ' {
 		i++
 	}
-	for length < ibanGroupLen && hasByte(s, i+length, isAlphanumeric) {
+	for length < ibanGroupLen {
+		width := 1
+		if !hasByte(s, i, isAlphanumeric) {
+			width = digitWidth(s, i)
+		}
+		if width == 0 {
+			break
+		}
+		i += width
 		length++
 	}
-	return i + length, length
+	return i, length
 }
 
 func validIBAN(value string) bool {
-	var compact [maxIBANLen]byte
+	var compact [maxIBANLen]int
 	count := 0
-	for i := range len(value) {
-		if !isAlphanumeric(value[i]) {
+	for i := 0; i < len(value); {
+		character, width := characterValue(value, i)
+		if width == 0 {
+			i++
 			continue
 		}
 		if count == maxIBANLen {
 			return false
 		}
-		compact[count] = value[i]
+		compact[count] = character
 		count++
+		i += width
 	}
 	if count < minIBANLen {
 		return false
 	}
-	const headLen = 2 + ibanCheckDigits
+	const headLen = ibanCountryLen + ibanCheckDigits
 	remainder := ibanRemainder(0, compact[headLen:count])
 	return ibanRemainder(remainder, compact[:headLen]) == ibanModulusResult
 }
 
-func ibanRemainder(remainder int, characters []byte) int {
-	for _, c := range characters {
-		if isDigit(c) {
-			remainder = (remainder*10 + int(c-'0')) % ibanModulus
-		} else {
-			remainder = (remainder*100 + int(c|0x20-'a') + 10) % ibanModulus
+func ibanRemainder(remainder int, characters []int) int {
+	for _, character := range characters {
+		scale := decimalBase
+		if character >= decimalBase {
+			scale *= decimalBase
 		}
+		remainder = (remainder*scale + character) % ibanModulus
 	}
 	return remainder
 }
