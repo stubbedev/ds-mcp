@@ -332,38 +332,34 @@ func TestEnvironmentConfig(t *testing.T) {
 		t.Fatalf("nothing set: got %v, %v", cfg, err)
 	}
 	cfg, err := testEnvironment(map[string]string{
-		"DS_MCP_ENGINE":                "Postgres",
-		"DS_MCP_SOURCE_NAME":           "warehouse",
-		"DS_MCP_HOST":                  "db.example.com",
-		"DS_MCP_PORT":                  "5433",
-		"DS_MCP_READONLY":              "true",
-		"DS_MCP_DATABASE":              "",
-		"DS_MCP_PASSWORD":              "${PW}",
-		"PW":                           "sekret",
-		"DS_MCP_SSH_HOST":              "bastion",
-		"DS_MCP_SSH_USER":              "deploy",
-		"DS_MCP_SSH_USE_AGENT":         "yes",
-		"DS_MCP_PII_COLUMNS":           "a, b,",
-		"DS_MCP_PII_VALUES":            "[]",
-		"DS_MCP_PII_MODE":              "HASH",
-		"DS_MCP_QUERY_TIMEOUT_SECONDS": "7",
-		"DS_MCP_3_ENGINE":              "sqlite",
-		"DS_MCP_3_PATH":                "~/slot3.db",
-		"DS_MCP_12_ENGINE":             "redis",
-		"DS_MCP_12_SOURCE_NAME":        "inline",
-		"DS_MCP_12_PII":                "on",
-		"DS_MCP_12_DOCKER_CONTAINER":   "c",
-		"DS_MCP_12_DOCKER_PORT":        "6380",
-		"DS_MCP_SOURCES":               `{"inline":{"engine":"mysql"},"kept":{"engine":"mysql"}}`,
+		"DS_MCP_ENGINE":              "Postgres",
+		"DS_MCP_SOURCE_NAME":         "warehouse",
+		"DS_MCP_HOST":                "db.example.com",
+		"DS_MCP_PORT":                "5433",
+		"DS_MCP_READONLY":            "true",
+		"DS_MCP_DATABASE":            "",
+		"DS_MCP_PASSWORD":            "${PW}",
+		"PW":                         "sekret",
+		"DS_MCP_SSH_HOST":            "bastion",
+		"DS_MCP_SSH_USER":            "deploy",
+		"DS_MCP_SSH_USE_AGENT":       "yes",
+		"DS_MCP_PII_COLUMNS":         "a, b,",
+		"DS_MCP_PII_VALUES":          "[]",
+		"DS_MCP_PII_MODE":            "HASH",
+		"DS_MCP_3_ENGINE":            "sqlite",
+		"DS_MCP_3_PATH":              "~/slot3.db",
+		"DS_MCP_12_ENGINE":           "redis",
+		"DS_MCP_12_SOURCE_NAME":      "inline",
+		"DS_MCP_12_PII":              "on",
+		"DS_MCP_12_DOCKER_CONTAINER": "c",
+		"DS_MCP_12_DOCKER_PORT":      "6380",
+		"DS_MCP_SOURCES":             `{"inline":{"engine":"mysql"},"kept":{"engine":"mysql"}}`,
 	}).config()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := slices.Sorted(maps.Keys(cfg.Sources)); !slices.Equal(got, []string{"db3", "inline", "kept", "warehouse"}) {
 		t.Fatalf("sources = %q", got)
-	}
-	if cfg.QueryTimeout() != 7*time.Second {
-		t.Errorf("query timeout = %s", cfg.QueryTimeout())
 	}
 	src := cfg.Sources["warehouse"]
 	if src.Engine != Postgres || src.Host != "db.example.com" || src.Port != 5433 || !src.ReadOnly || src.Database != "" || src.Password != "sekret" {
@@ -453,6 +449,8 @@ func TestLoadGlobal(t *testing.T) {
 		"platform path":         {files: map[string]string{"platform/ds-mcp/config.json": file}, want: map[string]Engine{"s": MySQL, "db": MySQL}, wantTimeout: 30 * time.Second},
 		"environment overrides": {files: map[string]string{"xdg/ds-mcp/config.json": file}, vars: fromEnv, want: map[string]Engine{"s": MySQL, "db": Redis}, wantTimeout: 5 * time.Second, wantLog: "source=db"},
 		"flag beats variable":   {files: map[string]string{"flag.json": minimal("mssql", "")}, flag: "flag.json", vars: map[string]string{"DS_MCP_CONFIG": "/nope"}, want: map[string]Engine{"s": MSSQL}, wantTimeout: 30 * time.Second},
+		"timeout alone":         {files: map[string]string{"flag.json": minimal("mssql", "")}, flag: "flag.json", vars: map[string]string{"DS_MCP_QUERY_TIMEOUT_SECONDS": "5"}, want: map[string]Engine{"s": MSSQL}, wantTimeout: 5 * time.Second},
+		"file keeps a timeout":  {files: map[string]string{"flag.json": `{"query_timeout_seconds":9,"sources":{"s":{"engine":"mssql"}}}`}, flag: "flag.json", vars: fromEnv, want: map[string]Engine{"s": MSSQL, "db": Redis}, wantTimeout: 9 * time.Second},
 		"named file is missing": {flag: "missing.json", vars: fromEnv, wantErr: "missing.json"},
 		"variable is missing":   {vars: map[string]string{"DS_MCP_CONFIG": "/nope/x.json"}, wantErr: "/nope/x.json"},
 		"broken global file":    {files: map[string]string{"xdg/ds-mcp/config.json": `{}`}, wantErr: "no sources"},
@@ -507,6 +505,16 @@ func TestLoadGlobal(t *testing.T) {
 				t.Errorf("query timeout = %s, want %s", cfg.QueryTimeout(), tc.wantTimeout)
 			}
 		})
+	}
+}
+
+func TestQueryTimeoutVariableMustBeANumber(t *testing.T) {
+	t.Parallel()
+	for _, value := range []string{"soon", "-1", "4294967296"} {
+		_, err := NewLoader(testEnvironment(map[string]string{"DS_MCP_QUERY_TIMEOUT_SECONDS": value}), slog.New(slog.DiscardHandler), false)
+		if err == nil || !strings.Contains(err.Error(), "DS_MCP_QUERY_TIMEOUT_SECONDS") {
+			t.Errorf("%s: err = %v", value, err)
+		}
 	}
 }
 

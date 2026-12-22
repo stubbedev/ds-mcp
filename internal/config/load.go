@@ -20,9 +20,10 @@ const (
 )
 
 type Loader struct {
-	env      Environment
-	log      *slog.Logger
-	readOnly bool
+	env          Environment
+	log          *slog.Logger
+	readOnly     bool
+	queryTimeout *uint32
 }
 
 func NewLoader(env Environment, log *slog.Logger, readOnly bool) (*Loader, error) {
@@ -30,7 +31,11 @@ func NewLoader(env Environment, log *slog.Logger, readOnly bool) (*Loader, error
 	if err != nil {
 		return nil, err
 	}
-	return &Loader{env: env, log: log, readOnly: readOnly || fromEnv}, nil
+	queryTimeout, err := env.queryTimeoutSeconds()
+	if err != nil {
+		return nil, err
+	}
+	return &Loader{env: env, log: log, readOnly: readOnly || fromEnv, queryTimeout: queryTimeout}, nil
 }
 
 func (l *Loader) Load(path string) (*Config, error) {
@@ -52,7 +57,7 @@ func (l *Loader) Load(path string) (*Config, error) {
 		src.resolvePaths(dir)
 		cfg.Sources[name] = src
 	}
-	return l.restrict(cfg), nil
+	return l.applyDefaults(cfg), nil
 }
 
 // LoadGlobal returns nil when there is no global config: only workspace configs supply sources.
@@ -71,11 +76,11 @@ func (l *Loader) LoadGlobal(path string) (*Config, error) {
 			WorkspaceFileName + " in a workspace root)")
 		return nil, nil
 	case fromFile == nil:
-		return l.restrict(fromEnv), nil
+		return l.applyDefaults(fromEnv), nil
 	case fromEnv != nil:
-		l.merge(fromFile, fromEnv)
+		l.merge(fromFile, l.applyDefaults(fromEnv))
 	}
-	return l.restrict(fromFile), nil
+	return fromFile, nil
 }
 
 func (l *Loader) loadGlobalFile(path string) (*Config, error) {
@@ -102,12 +107,13 @@ func (l *Loader) merge(file, env *Config) {
 		}
 		file.Sources[name] = env.Sources[name]
 	}
-	if file.QueryTimeoutSeconds == nil {
-		file.QueryTimeoutSeconds = env.QueryTimeoutSeconds
-	}
 }
 
-func (l *Loader) restrict(cfg *Config) *Config {
+// applyDefaults applies what the command line and the environment say about every config.
+func (l *Loader) applyDefaults(cfg *Config) *Config {
+	if cfg.QueryTimeoutSeconds == nil {
+		cfg.QueryTimeoutSeconds = l.queryTimeout
+	}
 	if !l.readOnly {
 		return cfg
 	}

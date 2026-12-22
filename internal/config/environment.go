@@ -3,6 +3,7 @@ package config
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -146,6 +147,19 @@ func (e Environment) readOnly() (bool, error) {
 	return parseEnvBool(envReadOnly, value)
 }
 
+// queryTimeoutSeconds returns nil when the variable is not set.
+func (e Environment) queryTimeoutSeconds() (*uint32, error) {
+	value, ok := e.nonBlank(envQueryTimeout)
+	if !ok {
+		return nil, nil
+	}
+	seconds, err := strconv.ParseUint(value, 10, 32)
+	if err != nil {
+		return nil, fmt.Errorf("%s=%q is not a number of seconds: %w", envQueryTimeout, value, errors.Unwrap(err))
+	}
+	return new(uint32(seconds)), nil
+}
+
 func (e Environment) object(prefix string, members []envMember) (map[string]any, error) {
 	object := make(map[string]any, len(members))
 	for _, m := range members {
@@ -176,15 +190,7 @@ func (e Environment) parseConfig() (*Config, error) {
 	if err != nil || len(sources) == 0 {
 		return nil, err
 	}
-	root := map[string]any{FieldSources: sources}
-	if raw, ok := e.nonBlank(envQueryTimeout); ok {
-		seconds, err := envNumber(envQueryTimeout, raw)
-		if err != nil {
-			return nil, err
-		}
-		root[FieldQueryTimeoutSeconds] = seconds
-	}
-	raw, err := json.Marshal(root)
+	raw, err := json.Marshal(map[string]any{FieldSources: sources})
 	if err != nil {
 		return nil, fmt.Errorf("encode the sources: %w", err)
 	}
