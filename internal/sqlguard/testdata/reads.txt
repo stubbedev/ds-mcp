@@ -1,0 +1,682 @@
+all | SELECT 1
+all | select 1;
+all | SELECT 1; -- trailing
+all | SELECT 1 ; /* trailing */ 
+all | -- leading\nSELECT 1
+all | /* leading */ SELECT 1
+all | SELECT /* inner; comment */ 1
+all | SELECT * FROM users
+all | SELECT id, name FROM users WHERE id = 1
+all | SELECT u.id, u.name AS full_name FROM users u WHERE u.active = 1 AND u.age >= 18
+all | SELECT u.id FROM users AS u WHERE u.name LIKE 'a%' OR u.name LIKE '%;%'
+all | SELECT 'it''s; DROP TABLE t' AS s
+all | SELECT '-- not a comment' AS s
+all | SELECT '/* not a comment */' AS s
+all | SELECT COUNT(*) FROM users
+all | SELECT COUNT(DISTINCT email) AS emails FROM users
+all | SELECT DISTINCT country FROM users ORDER BY country
+all | SELECT country, COUNT(*) AS n FROM users GROUP BY country HAVING COUNT(*) > 10 ORDER BY n DESC
+all | SELECT a FROM t UNION SELECT b FROM u
+all | SELECT a FROM t UNION ALL SELECT b FROM u ORDER BY 1
+all | SELECT a FROM t EXCEPT SELECT b FROM u
+all | SELECT a FROM t INTERSECT SELECT b FROM u
+all | SELECT o.id, c.name FROM orders o JOIN customers c ON c.id = o.customer_id
+all | SELECT o.id, c.name FROM orders o INNER JOIN customers c ON c.id = o.customer_id AND LOWER(c.name) = LOWER(o.name)
+all | SELECT o.id, c.name FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE c.id IS NULL
+all | SELECT o.id, c.name FROM orders o LEFT OUTER JOIN customers c ON c.id = o.customer_id
+all | SELECT o.id, c.name FROM orders o RIGHT JOIN customers c ON c.id = o.customer_id
+all | SELECT a.x, b.y FROM a CROSS JOIN b
+all | SELECT a.x, b.y FROM a, b WHERE a.id = b.id
+all | SELECT * FROM (SELECT id FROM users) s
+all | SELECT * FROM (SELECT id, COUNT(*) AS n FROM users GROUP BY id) AS s WHERE s.n > 1
+all | SELECT * FROM users WHERE id IN (1, 2, 3)
+all | SELECT * FROM users WHERE id NOT IN (SELECT user_id FROM banned)
+all | SELECT * FROM users u WHERE EXISTS (SELECT 1 FROM orders o WHERE o.user_id = u.id)
+all | SELECT * FROM users u WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.user_id = u.id)
+all | SELECT id, (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id) AS orders FROM users u
+all | SELECT * FROM users WHERE created_at BETWEEN '2024-01-01' AND '2024-12-31'
+all | SELECT CASE WHEN age < 18 THEN 'minor' WHEN age < 65 THEN 'adult' ELSE 'senior' END AS bracket FROM users
+all | SELECT CASE status WHEN 1 THEN 'on' ELSE 'off' END FROM users
+all | SELECT COALESCE(nickname, name, 'unknown') FROM users
+all | SELECT NULLIF(a, 0), ABS(-5), ROUND(1.2345, 2) FROM t
+all | SELECT CAST(price AS DECIMAL(10, 2)) FROM products
+all | SELECT -1, +2, 3 * (4 + 5) / 6, 7 % 2
+all | SELECT a FROM t WHERE a <> 1 AND a != 2 AND NOT (a = 3)
+all | SELECT a FROM t WHERE a IS NOT NULL
+all | WITH x AS (SELECT 1 AS n) SELECT * FROM x
+all | WITH a AS (SELECT id FROM users), b AS (SELECT id FROM orders) SELECT a.id FROM a JOIN b ON a.id = b.id
+all | WITH x (n) AS (SELECT 1) SELECT n FROM x
+all | WITH x AS (SELECT 1 AS n UNION ALL SELECT 2 AS n) SELECT SUM(n) FROM x
+all | SELECT ROW_NUMBER() OVER (PARTITION BY country ORDER BY created_at DESC) AS rn, id FROM users
+all | SELECT SUM(amount) OVER (ORDER BY created_at ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running FROM orders
+all | SELECT id, RANK() OVER (ORDER BY score DESC) AS r, DENSE_RANK() OVER (ORDER BY score DESC) AS dr FROM scores
+all | SELECT * FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY id) AS rn FROM orders) t WHERE rn = 1
+all | SELECT AVG(x) OVER (PARTITION BY g ORDER BY d ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) FROM t
+all | SELECT REPLACE(name, 'a', 'b') FROM users
+all | SELECT (REPLACE(name, 'a', 'b')) FROM users
+all | SELECT LOWER(REPLACE(name, ' ', '')) FROM users
+all | SELECT MAX(updated_at) AS last_update, MIN(created_at) AS first_insert FROM audit
+all | SELECT id, deleted_at, created_by, updated_by, inserted FROM t WHERE deleted_at IS NULL
+all | SELECT type, value, status, count FROM metrics
+all | SELECT t1.a, t2.b, t3.c FROM t1 JOIN t2 ON t1.id = t2.id JOIN t3 ON t3.id = t2.id WHERE t1.x = 'y'
+all | SELECT * FROM app.users
+all | SELECT app.users.id FROM app.users
+all | SELECT * FROM users WHERE email = 'a@b.dk' AND name = 'Bødker Ærø'
+all | SELECT SUM(CASE WHEN paid = 1 THEN amount ELSE 0 END) AS paid_total FROM invoices
+all | SELECT 1 AS one, 'two' AS two, NULL AS three
+all | SELECT 1.5e10, .5, 1e-3
+all | (SELECT 1)
+all | (SELECT 1) UNION (SELECT 2)
+mysql,mariadb,postgres,sqlite,clickhouse | SELECT * FROM users ORDER BY id DESC LIMIT 10
+mysql,mariadb,postgres,sqlite,clickhouse | SELECT * FROM users ORDER BY id LIMIT 10 OFFSET 20
+mysql,mariadb,sqlite,clickhouse | SELECT * FROM users LIMIT 20, 10
+mysql,mariadb,postgres,sqlite,clickhouse | SELECT * FROM a JOIN b USING (id)
+mysql,mariadb,postgres,sqlite | SELECT * FROM a NATURAL JOIN b
+mysql,mariadb,postgres,sqlite,clickhouse | SELECT a.*, b.name FROM a JOIN b ON a.id = b.id LIMIT 5
+mysql,mariadb,postgres,sqlite,clickhouse | WITH RECURSIVE n AS (SELECT 1 AS i UNION ALL SELECT i + 1 FROM n WHERE i < 10) SELECT i FROM n
+mysql,mariadb,postgres,sqlite,clickhouse | SELECT a, b FROM t WHERE (a, b) IN ((1, 2), (3, 4))
+mysql,mariadb,postgres | SELECT EXTRACT(YEAR FROM created_at) AS y, COUNT(*) FROM orders GROUP BY 1
+mysql,mariadb,postgres,clickhouse | SELECT substring(name, 1, 3), trim(name), upper(name), concat(a, b) FROM users
+mysql,mariadb,postgres | SELECT TRIM(BOTH ' ' FROM name) FROM users
+mysql,mariadb,postgres,clickhouse | SELECT SUM(x) OVER w FROM t WINDOW w AS (PARTITION BY g ORDER BY d)
+mysql,mariadb,postgres,sqlite | SELECT LAG(x, 1) OVER (ORDER BY d) AS prev, LEAD(x) OVER (ORDER BY d) AS nxt FROM t
+mysql,mariadb,postgres,sqlite,clickhouse | EXPLAIN SELECT * FROM users
+mysql,mariadb,postgres,clickhouse | SELECT TRUE, FALSE, now()
+mysql,mariadb,postgres,sqlite | SELECT CURRENT_TIMESTAMP, CURRENT_DATE
+mysql,mariadb,postgres,sqlite | SELECT date(created_at) AS d, count(*) FROM orders GROUP BY date(created_at)
+mysql,mariadb | SELECT `id`, `order` FROM `my db`.`my-table` WHERE `key` = "value"
+mysql,mariadb | SELECT * FROM `order` WHERE `group` = 'a'
+mysql,mariadb | SELECT * FROM t WHERE name = 'O\'Brien'
+mysql,mariadb | SELECT * FROM t WHERE path LIKE 'C:\\\\%'
+mysql,mariadb | SELECT * FROM t WHERE a = "it's" AND b = 'say "hi"'
+mysql,mariadb | SELECT 1 # trailing comment
+mysql,mariadb | SELECT 5--1
+mysql,mariadb | SELECT GROUP_CONCAT(DISTINCT name ORDER BY name SEPARATOR ', ') FROM users GROUP BY country
+mysql,mariadb | SELECT GROUP_CONCAT(name) FROM users
+mysql,mariadb | SELECT IF(a > 1, 'x', 'y'), IFNULL(b, 0) FROM t
+mysql,mariadb | SELECT DATE_FORMAT(created_at, '%Y-%m') AS m, COUNT(*) FROM orders GROUP BY m WITH ROLLUP
+mysql,mariadb | SELECT * FROM orders WHERE created_at >= NOW() - INTERVAL 7 DAY
+mysql,mariadb | SELECT DATE_ADD(NOW(), INTERVAL 1 MONTH), DATE_SUB(CURDATE(), INTERVAL 1 HOUR)
+mysql,mariadb | SELECT * FROM orders WHERE created_at > DATE_SUB(NOW(), INTERVAL 30 DAY) ORDER BY created_at DESC LIMIT 100
+mysql,mariadb | SELECT TIMESTAMPDIFF(MINUTE, a, b) FROM t
+mysql | SELECT data->'$.name', data->>'$.address.city' FROM docs
+mysql,mariadb | SELECT JSON_EXTRACT(data, '$.name'), JSON_UNQUOTE(JSON_EXTRACT(data, '$.b')) FROM docs
+mysql | SELECT jt.* FROM docs, JSON_TABLE(data, '$[*]' COLUMNS (id INT PATH '$.id', name VARCHAR(50) PATH '$.name')) AS jt
+mysql,mariadb | SELECT * FROM users WHERE name REGEXP '^a.*z$'
+mysql,mariadb | SELECT * FROM users WHERE name RLIKE 'x'
+mysql,mariadb | SELECT * FROM t WHERE a <=> NULL
+mysql,mariadb | SELECT * FROM articles WHERE MATCH(title, body) AGAINST ('database' IN BOOLEAN MODE)
+mysql,mariadb | SELECT * FROM users FORCE INDEX (idx_name) WHERE name = 'x'
+mysql,mariadb | SELECT * FROM users USE INDEX (idx_name) WHERE name = 'x'
+mysql,mariadb | SELECT * FROM users IGNORE INDEX (idx_name) WHERE name = 'x'
+mysql,mariadb | SELECT SQL_NO_CACHE * FROM users
+mysql,mariadb | SELECT SQL_CALC_FOUND_ROWS * FROM users LIMIT 10
+mysql,mariadb | SELECT STRAIGHT_JOIN a.id FROM a JOIN b ON a.id = b.id
+mysql | SELECT /*+ MAX_EXECUTION_TIME(1000) */ * FROM users
+mysql,mariadb | SELECT @@version, @@global.max_connections
+mysql,mariadb | SELECT VERSION(), DATABASE(), USER()
+mysql,mariadb | SELECT CONVERT(name USING utf8mb4) FROM users
+mysql,mariadb | SELECT CONVERT(a, UNSIGNED), CAST(b AS SIGNED), CAST(c AS CHAR) FROM t
+mysql,mariadb | SELECT * FROM users WHERE name = 'x' COLLATE utf8mb4_general_ci
+mysql,mariadb | SELECT BINARY name FROM users
+mysql,mariadb | SELECT HEX(id), UNHEX('ff'), 0xFF, x'ff', b'101' FROM t
+mysql,mariadb | SELECT INSERT('Quadratic', 3, 4, 'What')
+mysql,mariadb | SELECT TRUNCATE(1.999, 1)
+mysql,mariadb | SELECT a DIV b, a MOD b, a XOR b, a && b, a || b, !a FROM t
+mysql,mariadb | SELECT a & b, a | b, a ^ b, ~a, a << 1, a >> 1 FROM t
+mysql,mariadb | SELECT * FROM users FOR UPDATE
+mysql,mariadb | SELECT * FROM users LOCK IN SHARE MODE
+mysql | SELECT * FROM users FOR SHARE SKIP LOCKED
+mysql | SELECT u.id, l.total FROM users u, LATERAL (SELECT SUM(amount) AS total FROM orders o WHERE o.user_id = u.id) l
+mysql | SELECT u.id, l.total FROM users u LEFT JOIN LATERAL (SELECT SUM(amount) AS total FROM orders o WHERE o.user_id = u.id) l ON TRUE
+mysql,mariadb | SELECT * FROM t PARTITION (p0, p1)
+mysql,mariadb | SELECT * FROM a LEFT JOIN (b, c) ON a.id = b.id AND a.id = c.id
+mysql,mariadb | SELECT 1 FROM DUAL
+mysql,mariadb | SELECT YEAR(d), MONTH(d), DAY(d), LEFT(name, 1), RIGHT(name, 1) FROM t
+mysql,mariadb | SELECT CHAR(65), CHAR_LENGTH(name), LOCATE('a', name) FROM t
+mysql,mariadb | SELECT COUNT(*) `total` FROM t
+mysql,mariadb | SELECT 'a' 'b' 'c'
+mysql,mariadb | SELECT * FROM t WHERE d = DATE '2024-01-01'
+mysql,mariadb | SELECT * FROM 2fa_tokens
+mysql,mariadb | SELECT id FROM t WHERE a = 1 ORDER BY FIELD(status, 'a', 'b'), RAND() LIMIT 1
+mysql,mariadb | SELECT table_name, table_rows, ROUND((data_length + index_length) / 1024 / 1024, 2) AS mb FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY mb DESC
+mysql,mariadb | SELECT COLUMN_NAME, DATA_TYPE, COLUMN_KEY FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'users'
+mysql,mariadb | SELECT * FROM information_schema.processlist WHERE command <> 'Sleep'
+mysql,mariadb | SELECT s.user, s.host FROM mysql.user s
+mysql | VALUES ROW(1, 2), ROW(3, 4)
+mysql | TABLE users
+mysql | TABLE users ORDER BY id LIMIT 5
+mysql,mariadb,clickhouse | SHOW TABLES
+mysql,mariadb,clickhouse | SHOW DATABASES
+mysql,mariadb,clickhouse | SHOW TABLES FROM `app`
+mysql,mariadb,clickhouse | SHOW TABLES LIKE 'user%'
+mysql,mariadb | SHOW FULL TABLES
+mysql,mariadb | SHOW FULL TABLES WHERE Table_type = 'VIEW'
+mysql,mariadb | SHOW TABLES IN app LIKE '%log%'
+mysql,mariadb | SHOW TABLE STATUS
+mysql,mariadb | SHOW TABLE STATUS LIKE 'users'
+mysql,mariadb | SHOW TABLE STATUS FROM app
+mysql,mariadb,clickhouse | SHOW CREATE TABLE users
+mysql,mariadb,clickhouse | SHOW CREATE TABLE `app`.`users`
+mysql,mariadb | SHOW CREATE VIEW v
+mysql,mariadb | SHOW CREATE PROCEDURE p
+mysql,mariadb | SHOW CREATE FUNCTION f
+mysql,mariadb | SHOW CREATE TRIGGER trg
+mysql,mariadb | SHOW CREATE DATABASE app
+mysql,mariadb,clickhouse | SHOW PROCESSLIST
+mysql,mariadb | SHOW FULL PROCESSLIST
+mysql,mariadb | SHOW COLUMNS FROM users
+mysql,mariadb | SHOW FULL COLUMNS FROM users
+mysql,mariadb | SHOW COLUMNS FROM users FROM app
+mysql,mariadb | SHOW COLUMNS FROM users LIKE 'n%'
+mysql,mariadb | SHOW FIELDS FROM users
+mysql,mariadb,clickhouse | SHOW INDEX FROM users
+mysql,mariadb | SHOW INDEXES FROM users
+mysql,mariadb | SHOW KEYS FROM users
+mysql,mariadb | SHOW VARIABLES
+mysql,mariadb | SHOW VARIABLES LIKE 'max_%'
+mysql,mariadb | SHOW GLOBAL VARIABLES LIKE '%timeout%'
+mysql,mariadb | SHOW SESSION STATUS LIKE 'Threads%'
+mysql,mariadb | SHOW GLOBAL STATUS
+mysql,mariadb | SHOW STATUS
+mysql,mariadb,clickhouse | SHOW GRANTS
+mysql,mariadb | SHOW GRANTS FOR 'app'@'%'
+mysql,mariadb | SHOW ENGINE INNODB STATUS
+mysql,mariadb,clickhouse | SHOW ENGINES
+mysql,mariadb | SHOW WARNINGS
+mysql,mariadb | SHOW ERRORS
+mysql,mariadb | SHOW COLLATION
+mysql,mariadb | SHOW CHARACTER SET
+mysql,mariadb | SHOW PLUGINS
+mysql,mariadb | SHOW TRIGGERS
+mysql,mariadb | SHOW TRIGGERS LIKE 'users'
+mysql,mariadb | SHOW PROCEDURE STATUS
+mysql,mariadb | SHOW FUNCTION STATUS WHERE Db = 'app'
+mysql,mariadb | SHOW BINARY LOGS
+mysql | SHOW REPLICA STATUS
+mysql,mariadb | SHOW SLAVE STATUS
+mysql,mariadb | SHOW EVENTS
+mysql,mariadb | SHOW OPEN TABLES
+mysql,mariadb,clickhouse | DESCRIBE users
+mysql,mariadb,clickhouse | DESC users
+mysql,mariadb,clickhouse | DESCRIBE `app`.`users`
+mysql,mariadb | DESCRIBE users name
+mysql,mariadb | EXPLAIN users
+mysql,mariadb | EXPLAIN EXTENDED SELECT * FROM users
+mysql,mariadb | EXPLAIN FORMAT=JSON SELECT * FROM users
+mysql | EXPLAIN FORMAT=TREE SELECT * FROM users
+mysql | EXPLAIN ANALYZE SELECT * FROM users
+mysql | EXPLAIN ANALYZE FORMAT=TREE SELECT * FROM users
+mysql,mariadb | DESCRIBE SELECT * FROM users
+mysql,mariadb | EXPLAIN PARTITIONS SELECT * FROM users
+mysql,mariadb | EXPLAIN SELECT a FROM t UNION SELECT b FROM u
+mysql,mariadb,postgres,sqlite | EXPLAIN WITH x AS (SELECT 1) SELECT * FROM x
+mariadb | SELECT * FROM t FOR SYSTEM_TIME AS OF TIMESTAMP '2024-01-01 00:00:00'
+mariadb | SELECT * FROM t FOR SYSTEM_TIME ALL
+mariadb | SELECT a FROM t LIMIT 5 ROWS EXAMINED 1000
+postgres,mssql | SELECT "id", "Name" FROM "My Table" WHERE "Name" = 'x'
+postgres | SELECT id::text, '2024-01-01'::date, (a + b)::numeric(10, 2) FROM t
+postgres | SELECT * FROM users WHERE name ILIKE '%bob%'
+postgres | SELECT data->'a', data->>'b', data#>'{a,b}', data#>>'{a,b}' FROM docs
+postgres | SELECT * FROM docs WHERE data @> '{"a": 1}'
+postgres | SELECT * FROM docs WHERE data @> '{"a": 1}'::jsonb AND data ? 'b'
+postgres | SELECT * FROM docs WHERE data ?| array['a', 'b'] OR data ?& array['c']
+postgres | SELECT * FROM docs WHERE data @? '$.a[*]' OR data @@ '$.a > 1'
+postgres | SELECT ARRAY[1, 2, 3], ARRAY[[1, 2], [3, 4]]
+postgres | SELECT tags[1], tags[1:2] FROM posts
+postgres | SELECT * FROM posts WHERE 'x' = ANY(tags)
+postgres | SELECT * FROM posts WHERE id = ANY(ARRAY[1, 2])
+postgres | SELECT * FROM posts WHERE tags && ARRAY['a'] AND tags <@ ARRAY['b']
+postgres | SELECT ARRAY(SELECT id FROM users)
+postgres | SELECT array_agg(id ORDER BY id) FROM users
+postgres | SELECT string_agg(DISTINCT name, ', ' ORDER BY name) FROM users
+postgres | SELECT count(*) FILTER (WHERE active) AS active FROM users
+postgres | SELECT DISTINCT ON (user_id) user_id, created_at FROM orders ORDER BY user_id, created_at DESC
+postgres | SELECT u.id, o.total FROM users u CROSS JOIN LATERAL (SELECT SUM(amount) AS total FROM orders WHERE user_id = u.id) o
+postgres | SELECT u.id, o.total FROM users u LEFT JOIN LATERAL (SELECT amount AS total FROM orders WHERE user_id = u.id LIMIT 1) o ON true
+postgres | SELECT * FROM generate_series(1, 10) AS g(i)
+postgres | SELECT * FROM generate_series('2024-01-01'::date, '2024-02-01'::date, '1 day'::interval) d
+postgres | SELECT * FROM unnest(ARRAY[1, 2]) WITH ORDINALITY AS t(v, ord)
+postgres | SELECT e->>'name' FROM docs, jsonb_array_elements(data->'items') AS e
+postgres | SELECT key, value FROM docs, LATERAL jsonb_each_text(data)
+postgres | SELECT * FROM jsonb_to_recordset('[{"a":1}]') AS x(a int, b text)
+postgres | SELECT now() - interval '7 days', now() AT TIME ZONE 'UTC'
+postgres | SELECT date_trunc('month', created_at) AS m, count(*) FROM orders GROUP BY 1 ORDER BY 1
+postgres | SELECT * FROM orders WHERE created_at > now() - interval '1 hour'
+postgres | SELECT * FROM users WHERE name ~ '^a' OR name ~* 'b' OR name !~ 'c' OR name !~* 'd'
+postgres | SELECT * FROM users WHERE name SIMILAR TO 'a%'
+postgres | SELECT E'tab\tab', E'it\'s'
+postgres | SELECT $$dollar 'quoted' ; DROP TABLE t$$
+postgres | SELECT $tag$a $$ b$tag$
+postgres | SELECT * FROM users FETCH FIRST 5 ROWS ONLY
+postgres | SELECT * FROM users OFFSET 5
+postgres | SELECT * FROM users LIMIT ALL
+postgres | SELECT * FROM users ORDER BY name NULLS LAST
+postgres | SELECT * FROM users ORDER BY name COLLATE "C"
+postgres | SELECT * FROM users FOR UPDATE
+postgres | SELECT * FROM users FOR UPDATE OF users NOWAIT
+postgres | SELECT * FROM users FOR NO KEY UPDATE
+postgres | SELECT * FROM users FOR SHARE
+postgres | SELECT * FROM jobs ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED
+postgres | SELECT a, b, SUM(c) FROM t GROUP BY GROUPING SETS ((a, b), (a), ())
+postgres | SELECT a, b, SUM(c) FROM t GROUP BY ROLLUP (a, b)
+postgres | SELECT a, b, SUM(c) FROM t GROUP BY CUBE (a, b)
+postgres | SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY x) FROM t
+postgres | SELECT * FROM t TABLESAMPLE SYSTEM (10)
+postgres | SELECT * FROM ONLY parent
+postgres | SELECT (addr).city FROM people
+postgres | SELECT ROW(1, 2, 3), (1, 2) = (3, 4)
+postgres | SELECT a IS DISTINCT FROM b, a IS NOT DISTINCT FROM b FROM t
+postgres | SELECT a BETWEEN SYMMETRIC 5 AND 1 FROM t
+postgres | SELECT position('a' IN name), overlay('abc' placing 'x' from 1 for 1), substring(name from 1 for 3) FROM t
+postgres | SELECT a || ' ' || b, a ^ 2, |/ 4, @ -5 FROM t
+postgres | SELECT * FROM (VALUES (1, 'a'), (2, 'b')) AS v(id, name)
+postgres,sqlite | VALUES (1, 'a'), (2, 'b')
+postgres | TABLE users
+postgres | WITH x AS MATERIALIZED (SELECT 1) SELECT * FROM x
+postgres | WITH x AS NOT MATERIALIZED (SELECT 1) SELECT * FROM x
+postgres | WITH RECURSIVE t(id, parent_id, depth) AS (SELECT id, parent_id, 0 FROM nodes WHERE parent_id IS NULL UNION ALL SELECT n.id, n.parent_id, t.depth + 1 FROM nodes n JOIN t ON n.parent_id = t.id) SELECT * FROM t
+postgres | SHOW search_path
+postgres | SHOW ALL
+postgres | SHOW server_version
+postgres | SHOW TRANSACTION ISOLATION LEVEL
+postgres | EXPLAIN ANALYZE SELECT 1
+postgres | EXPLAIN ANALYZE VERBOSE SELECT * FROM users
+postgres | EXPLAIN VERBOSE SELECT * FROM users
+postgres | EXPLAIN (ANALYZE) SELECT * FROM users
+postgres | EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT * FROM users
+postgres | EXPLAIN (ANALYZE true, COSTS off, FORMAT YAML) SELECT * FROM users WHERE id = 1
+postgres | SELECT c.relname, pg_size_pretty(pg_total_relation_size(c.oid)) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind = 'r' ORDER BY pg_total_relation_size(c.oid) DESC LIMIT 20
+postgres | SELECT pid, state, query FROM pg_stat_activity WHERE state <> 'idle' ORDER BY query_start
+postgres | SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'users'::regclass
+postgres | SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'users'
+postgres | SELECT table_schema, table_name FROM information_schema.tables WHERE table_type = 'BASE TABLE' AND table_schema NOT IN ('pg_catalog','information_schema') ORDER BY 1, 2
+postgres | SELECT table_schema, table_name FROM information_schema.tables WHERE table_type = 'BASE TABLE' AND table_schema = 'app' ORDER BY 1, 2
+postgres | SELECT column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_name = 'users' AND table_schema = 'app' ORDER BY ordinal_position
+postgres | SELECT update, delete, insert FROM audit_counts
+postgres | SELECT a.update, a.delete FROM audit_counts a
+postgres | SELECT to_tsvector('english', body) @@ to_tsquery('cat & dog') FROM docs
+postgres | SELECT embedding <-> '[1,2,3]' AS d FROM items ORDER BY d LIMIT 5
+postgres | SELECT current_user, session_user, current_database(), current_schema
+postgres | SELECT CAST('1' AS integer), 'x'::varchar(10), NULL::int[]
+postgres | SELECT sum(x) OVER (PARTITION BY g ORDER BY d RANGE BETWEEN '1 day' PRECEDING AND CURRENT ROW) FROM t
+postgres | SELECT nextval('users_id_seq')
+postgres | SELECT /* a */ id -- b\nFROM users
+postgres | SELECT * FROM a FULL OUTER JOIN b ON a.id = b.id
+postgres | SELECT * FROM users WHERE (name, age) > ('a', 1) ORDER BY name, age LIMIT 10
+postgres | SELECT jsonb_build_object('id', u.id, 'n', u.name) FROM users u
+postgres | SELECT xmin, ctid, * FROM users
+postgres | SELECT extract(epoch from now()), make_interval(days => 10)
+sqlite | SELECT count(*) FROM sqlite_master
+sqlite | SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name
+sqlite | SELECT name, sql FROM sqlite_schema WHERE type IN ('table', 'view')
+sqlite | SELECT * FROM pragma_table_info('users')
+sqlite | SELECT m.name, p.name FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type = 'table'
+sqlite | SELECT [id], [order] FROM [my table]
+sqlite | SELECT `id` FROM `users`
+sqlite | SELECT "id" FROM "users"
+sqlite | SELECT rowid, * FROM users
+sqlite | SELECT strftime('%Y', created_at), datetime('now', '-1 day') FROM t
+sqlite | SELECT json_extract(data, '$.a'), data->'$.a', data->>'b' FROM docs
+sqlite | SELECT value FROM docs, json_each(docs.data, '$.items')
+sqlite | SELECT group_concat(name, ', ') FROM users
+sqlite | SELECT * FROM users WHERE name GLOB 'a*'
+sqlite | SELECT * FROM users WHERE a IS 1 AND b IS NOT 2
+sqlite | SELECT * FROM users WHERE a == 1
+sqlite | SELECT * FROM users INDEXED BY idx WHERE a = 1
+sqlite | SELECT iif(a, 1, 2), typeof(a), ifnull(a, 0), a || b FROM t
+sqlite | EXPLAIN QUERY PLAN SELECT * FROM users WHERE id = 1
+sqlite | SELECT * FROM users WHERE name = 'x' COLLATE NOCASE
+sqlite | SELECT a FROM t WHERE a NOTNULL OR b ISNULL
+sqlite | SELECT x'ff', 0x1F
+sqlite | SELECT 'back\slash'
+mssql | SELECT TOP 10 * FROM t
+mssql | SELECT TOP (10) * FROM t ORDER BY id DESC
+mssql | SELECT TOP 5 PERCENT * FROM t
+mssql | SELECT TOP 1 WITH TIES id FROM t ORDER BY score DESC
+mssql | SELECT DISTINCT TOP 10 name FROM t
+mssql | SELECT [id], [Order Details].[name] FROM [dbo].[Order Details]
+mssql | SELECT * FROM [master].[dbo].[spt_values]
+mssql | SELECT * FROM master..spt_values
+mssql | SELECT * FROM users WITH (NOLOCK)
+mssql | SELECT * FROM users u WITH (NOLOCK) JOIN orders o WITH (NOLOCK) ON o.user_id = u.id
+mssql | SELECT * FROM users (NOLOCK)
+mssql | SELECT u.id, o.total FROM users u CROSS APPLY (SELECT SUM(amount) AS total FROM orders WHERE user_id = u.id) o
+mssql | SELECT u.id, o.total FROM users u OUTER APPLY (SELECT TOP 1 amount AS total FROM orders WHERE user_id = u.id ORDER BY id DESC) o
+mssql | SELECT s.value FROM t CROSS APPLY STRING_SPLIT(t.tags, ',') s
+mssql | SELECT * FROM users ORDER BY id OFFSET 10 ROWS FETCH NEXT 5 ROWS ONLY
+mssql | SELECT ISNULL(a, 0), LEN(name), GETDATE(), DATEADD(day, -7, GETDATE()), DATEDIFF(hour, a, b) FROM t
+mssql | SELECT CONVERT(varchar(10), created_at, 120) FROM t
+mssql | SELECT CONVERT(date, GETDATE()), TRY_CAST('1' AS int), TRY_CONVERT(int, '1')
+mssql | SELECT N'unicode ø' AS s
+mssql | SELECT total = SUM(amount) FROM orders
+mssql | SELECT STRING_AGG(name, ', ') WITHIN GROUP (ORDER BY name) FROM users
+mssql | SELECT name FROM users FOR JSON PATH
+mssql | SELECT name FROM users FOR JSON PATH, WITHOUT_ARRAY_WRAPPER
+mssql | SELECT name FROM users FOR XML PATH('')
+mssql | SELECT STUFF((SELECT ',' + name FROM users FOR XML PATH('')), 1, 1, '')
+mssql | SELECT * FROM t OPTION (RECOMPILE)
+mssql | SELECT * FROM t OPTION (MAXDOP 1, HASH JOIN)
+mssql | SELECT * FROM a INNER HASH JOIN b ON a.id = b.id
+mssql | SELECT * FROM a INNER MERGE JOIN b ON a.id = b.id
+mssql | SELECT @@VERSION, @@ROWCOUNT, DB_NAME()
+mssql | SELECT IIF(a > 1, 'x', 'y'), CHOOSE(1, 'a', 'b') FROM t
+mssql | SELECT JSON_VALUE(data, '$.a'), JSON_QUERY(data, '$.b') FROM docs
+mssql | SELECT * FROM OPENJSON('[1,2]') WITH (id int '$.id')
+mssql | SELECT * FROM sales PIVOT (SUM(amount) FOR month IN ([jan], [feb])) AS p
+mssql | SELECT id, attr, val FROM t UNPIVOT (val FOR attr IN (a, b)) AS u
+mssql | SELECT * FROM t FOR SYSTEM_TIME AS OF '2024-01-01'
+mssql | SELECT * FROM a FULL OUTER JOIN b ON a.id = b.id
+mssql | SELECT name, database_id FROM sys.databases
+mssql | SELECT t.name, SUM(p.rows) AS row_count FROM sys.tables t JOIN sys.partitions p ON p.object_id = t.object_id WHERE p.index_id IN (0, 1) GROUP BY t.name ORDER BY row_count DESC
+mssql | SELECT r.session_id, t.text FROM sys.dm_exec_requests r CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) t
+mssql | SELECT table_schema, table_name FROM [app].information_schema.tables WHERE table_type = 'BASE TABLE' ORDER BY 1, 2
+mssql | SELECT column_name, data_type, is_nullable, column_default FROM [app].information_schema.columns WHERE table_name = 'users' ORDER BY ordinal_position
+mssql | SELECT a FROM t GROUP BY ROLLUP (a)
+mssql | SELECT * FROM #temp
+mssql | SELECT created_at AT TIME ZONE 'UTC' FROM t
+mssql | SELECT CAST(a AS nvarchar(max)), CAST(b AS datetime2(3)), CAST(c AS uniqueidentifier) FROM t
+mssql | WITH p AS (SELECT id, ROW_NUMBER() OVER (ORDER BY id) AS rn FROM t) SELECT * FROM p WHERE rn BETWEEN 1 AND 10
+mssql | SELECT * FROM t OPTION (USE HINT('FORCE_LEGACY_CARDINALITY_ESTIMATION'))
+clickhouse | SELECT count() FROM events
+clickhouse | SELECT uniq(user_id), quantile(0.95)(duration), topK(10)(url) FROM events
+clickhouse | SELECT * FROM events FINAL
+clickhouse | SELECT * FROM events PREWHERE date = today() WHERE id = 1
+clickhouse | SELECT * FROM events SAMPLE 0.1
+clickhouse | SELECT * FROM events ORDER BY ts DESC LIMIT 1 BY user_id
+clickhouse | SELECT * FROM events ORDER BY ts LIMIT 5 BY user_id LIMIT 100
+clickhouse | SELECT * FROM events LIMIT 10 FORMAT JSON
+clickhouse | SELECT * FROM events FORMAT JSONEachRow
+clickhouse | SELECT * FROM events SETTINGS max_threads = 1
+clickhouse | SELECT * FROM events SETTINGS max_threads = 1, max_execution_time = 5
+clickhouse | SELECT arrayMap(x -> x * 2, [1, 2, 3])
+clickhouse | SELECT arrayFilter((x, y) -> x > y, a, b) FROM t
+clickhouse | SELECT [1, 2, 3][1], (1, 'a').1, map('k', 1)['k']
+clickhouse | SELECT * FROM t ARRAY JOIN arr AS a
+clickhouse | SELECT * FROM t LEFT ARRAY JOIN arr
+clickhouse | SELECT * FROM a ANY LEFT JOIN b ON a.id = b.id
+clickhouse | SELECT * FROM a GLOBAL INNER JOIN b ON a.id = b.id
+clickhouse | SELECT * FROM a ASOF JOIN b ON a.id = b.id AND a.t >= b.t
+clickhouse | SELECT * FROM a SEMI LEFT JOIN b USING (id)
+clickhouse | SELECT * FROM t WHERE id GLOBAL IN (SELECT id FROM u)
+clickhouse | SELECT toStartOfHour(ts) AS h, count() AS c FROM events WHERE ts > now() - INTERVAL 1 DAY GROUP BY h ORDER BY h
+clickhouse | SELECT * FROM events ORDER BY h WITH FILL STEP 1
+clickhouse | SELECT a, sum(b) FROM t GROUP BY a WITH TOTALS
+clickhouse | SELECT a, sum(b) FROM t GROUP BY a WITH ROLLUP
+clickhouse | WITH 10 AS n SELECT n
+clickhouse | WITH now() AS t SELECT t
+clickhouse | SELECT * EXCEPT (password) FROM users
+clickhouse | SELECT COLUMNS('^a') FROM t
+clickhouse | SELECT * REPLACE (a + 1 AS a) FROM t
+clickhouse | SELECT id::String, '1'::UInt8, CAST(x, 'UInt64'), x::Nullable(String) FROM t
+clickhouse | SELECT a ? b : c FROM t
+clickhouse | SELECT * FROM numbers(10)
+clickhouse | SELECT * FROM url('http://x/y.csv', CSV, 'a String')
+clickhouse | SELECT * FROM file('a.csv')
+clickhouse | SELECT * FROM remote('host:9000', db.t)
+clickhouse | SELECT * FROM t QUALIFY row_number() OVER (PARTITION BY a ORDER BY b) = 1
+clickhouse | SELECT "id" FROM "users"
+clickhouse | SELECT 'a\'b'
+clickhouse | SELECT database, name, engine FROM system.tables WHERE database = currentDatabase()
+clickhouse | SELECT query, elapsed FROM system.processes
+clickhouse | SELECT database, table, formatReadableSize(sum(bytes_on_disk)) AS size FROM system.parts WHERE active GROUP BY database, table ORDER BY sum(bytes_on_disk) DESC
+clickhouse | DESCRIBE TABLE users
+clickhouse | DESCRIBE TABLE `app`.`users`
+clickhouse | EXPLAIN PIPELINE SELECT * FROM t
+clickhouse | EXPLAIN AST SELECT * FROM t
+clickhouse | EXPLAIN SYNTAX SELECT * FROM t
+clickhouse | EXPLAIN PLAN SELECT * FROM t
+clickhouse | EXPLAIN indexes = 1 SELECT * FROM t
+clickhouse | EXPLAIN ESTIMATE SELECT * FROM t
+clickhouse | SELECT if(a, b, c), multiIf(a, 1, b, 2, 3) FROM t
+clickhouse | SELECT sumIf(x, y > 1), countIf(z = 'a') FROM t
+clickhouse | SELECT * FROM t WHERE name ILIKE '%a%'
+clickhouse | SELECT DISTINCT ON (a) a, b FROM t
+clickhouse | SELECT n.id, n.`k.v` FROM nested n
+clickhouse | SHOW CREATE DATABASE app
+clickhouse | SHOW DICTIONARIES
+clickhouse | SELECT dictGet('d', 'v', toUInt64(1))
+clickhouse | SELECT '\'; DROP TABLE t; --'
+all | SELECT date, user_name, timestamp, comment, level, name, position, language, role, owner, version, state, source, target, action, result, data, text, label, method, path, host, port, priority, category, title, description, note, message, code FROM logs
+all | SELECT l.date, l.time, l.year, l.month, l.day, l.hour, l.type, l.format, l.length, l.size, l.hash, l.start, l.stop, l.first, l.last, l.next FROM logs l
+all | SELECT id AS total, n AS value, m AS name, o AS type, p AS status, q AS count, r AS date FROM t
+all | SELECT COUNT(*) total, MAX(id) max_id, MIN(id) min_id FROM t
+all | SELECT p.id, p.offset, p.password, p.session, p.settings, p.final, p.format FROM prefs p
+all | SELECT t.replace, t.create_time, t.insert_id FROM t
+all | SELECT id, enabled, disabled, active, archived, visible, hidden, locked, shared, public_flag, private FROM flags
+all | SELECT a.id FROM a WHERE a.x = 1 AND (a.y = 2 OR a.z IN (SELECT z FROM b WHERE b.k = a.k AND b.v BETWEEN 1 AND 5)) ORDER BY a.id
+all | WITH monthly AS (SELECT customer_id, SUM(total) AS revenue FROM orders WHERE status = 'paid' GROUP BY customer_id), ranked AS (SELECT customer_id, revenue, RANK() OVER (ORDER BY revenue DESC) AS rnk FROM monthly) SELECT c.name, r.revenue, r.rnk FROM ranked r JOIN customers c ON c.id = r.customer_id WHERE r.rnk <= 10 ORDER BY r.rnk
+all | SELECT c.name, COUNT(o.id) AS orders, SUM(COALESCE(o.total, 0)) AS revenue, AVG(o.total) AS avg_total FROM customers c LEFT JOIN orders o ON o.customer_id = c.id AND o.status = 'paid' GROUP BY c.name HAVING SUM(COALESCE(o.total, 0)) > 1000 ORDER BY revenue DESC
+all | SELECT\n  u.id,\n  u.email, -- the email\n  /* count */ COUNT(o.id) AS n\nFROM users u\nLEFT JOIN orders o\n  ON o.user_id = u.id\nGROUP BY u.id, u.email\nHAVING COUNT(o.id) > 0;\n
+all | SELECT 'line\nbreak' AS s
+all | SELECT * FROM t WHERE a LIKE '%50!%%' ESCAPE '!'
+all | SELECT * FROM t WHERE (a = 1 AND b = 2) OR (c = 3 AND d IS NULL)
+all | SELECT 'a' AS source, id FROM a UNION ALL SELECT 'b' AS source, id FROM b UNION ALL SELECT 'c', id FROM c
+all | SELECT x.id FROM (SELECT id FROM a UNION SELECT id FROM b) x
+all | SELECT * FROM users WHERE LOWER(email) LIKE '%@example.com' AND id > 100
+all | SELECT id FROM users WHERE name = 'Ærø — "quoted" €'
+all | SELECT COUNT(CASE WHEN status = 'open' THEN 1 END) AS open_count, COUNT(CASE WHEN status = 'closed' THEN 1 END) AS closed FROM tickets
+all | SELECT MAX(CASE WHEN k = 'a' THEN v END) AS a FROM kv GROUP BY id
+all | SELECT NTILE(4) OVER (ORDER BY x) AS q, FIRST_VALUE(x) OVER (PARTITION BY g ORDER BY d) AS f, CUME_DIST() OVER (ORDER BY x) AS c FROM t
+all | SELECT ((1 + 2) * 3) AS n
+all | SELECT * FROM a LEFT JOIN b ON a.id = b.id LEFT JOIN c ON b.id = c.id AND c.kind IN ('x', 'y')
+all | SELECT 1 WHERE 1 = 1
+all | SELECT id FROM t WHERE NOT EXISTS (SELECT 1 FROM u WHERE u.id = t.id) AND t.kind <> 'x'
+mysql,mariadb | SELECT `key`, `value`, `rank`, `groups` FROM `config`
+mysql,mariadb | SELECT id, `desc`, `status` FROM orders WHERE `status` IN ('new','paid') ORDER BY `desc`
+mysql,mariadb | SELECT CONCAT(first_name, ' ', last_name) AS name, IF(active, 'yes', 'no') AS active FROM users WHERE DATE(created_at) = CURDATE()
+mysql,mariadb | SELECT DATE(created_at) AS day, COUNT(*) AS n FROM orders WHERE created_at >= CURDATE() - INTERVAL 30 DAY GROUP BY DATE(created_at) ORDER BY day
+mysql,mariadb | SELECT table_schema AS `Database`, SUM(data_length + index_length) / 1024 / 1024 AS `Size (MB)` FROM information_schema.TABLES GROUP BY table_schema
+mysql,mariadb | SELECT kcu.TABLE_NAME, kcu.COLUMN_NAME, kcu.REFERENCED_TABLE_NAME, rc.DELETE_RULE FROM information_schema.KEY_COLUMN_USAGE kcu JOIN information_schema.REFERENTIAL_CONSTRAINTS rc ON rc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME WHERE kcu.TABLE_SCHEMA = 'app'
+mysql,mariadb | SELECT * FROM information_schema.innodb_trx
+mysql,mariadb | SELECT STR_TO_DATE('01,5,2013','%d,%m,%Y'), UNIX_TIMESTAMP(), FROM_UNIXTIME(0), WEEK(NOW()), DAYNAME(NOW())
+mysql,mariadb | SELECT EXTRACT(YEAR_MONTH FROM d), TIMESTAMPADD(DAY, 1, d), ADDDATE(d, 1), d + INTERVAL 1 DAY FROM t
+mysql,mariadb | SELECT id FROM t WHERE a = 1 AND b IS TRUE AND c IS NOT FALSE
+mysql,mariadb | SELECT CAST(a AS JSON), CAST(b AS DECIMAL(10,2)), CAST(c AS DATETIME), CAST(d AS UNSIGNED INTEGER), CAST(e AS CHAR CHARACTER SET utf8mb4) FROM t
+mysql,mariadb | SELECT JSON_OBJECT('a', 1, 'b', 2), JSON_ARRAYAGG(name), JSON_CONTAINS(data, '1', '$.a') FROM t
+mysql | SELECT * FROM t WHERE 3 MEMBER OF (data->'$.ids')
+mysql,mariadb | SELECT SUBSTRING_INDEX(email, '@', -1) AS domain, COUNT(*) c FROM users GROUP BY domain ORDER BY c DESC LIMIT 20
+mysql,mariadb | SELECT SUBSTRING(name FROM 2 FOR 3), POSITION('a' IN name), TRIM(LEADING '0' FROM code) FROM t
+mysql,mariadb | SELECT @rownum := @rownum + 1 AS rn, t.* FROM t, (SELECT @rownum := 0) r
+mysql,mariadb | SELECT _utf8mb4'abc' COLLATE utf8mb4_bin, N'abc'
+mysql,mariadb | SELECT a.id FROM a JOIN b ON a.id = b.a_id JOIN c USING (id) WHERE c.x REGEXP '^[0-9]+$'
+mysql,mariadb | SELECT name SOUNDS LIKE 'bob', name NOT REGEXP 'x', name NOT LIKE 'y' FROM t
+mysql,mariadb | SELECT DISTINCTROW a FROM t
+mysql,mariadb | SELECT HIGH_PRIORITY a FROM t
+mysql,mariadb | SELECT COUNT(*) FROM t HAVING COUNT(*) > 1
+mysql,mariadb | SELECT CASE WHEN a THEN 1 ELSE 2 END CASE_RESULT FROM t
+mysql,mariadb | SELECT DEFAULT(a) FROM t
+mysql,mariadb | SELECT VALUES(a) FROM t
+mysql,mariadb | SELECT * FROM t WHERE a IN (1,2) AND b NOT BETWEEN 3 AND 4 LIMIT 5,10
+mysql,mariadb | SELECT id, name FROM db1.t1 UNION (SELECT id, name FROM db2.t2 ORDER BY id LIMIT 5) ORDER BY id
+mysql,mariadb | SELECT GROUP_CONCAT(CONCAT(a, ':', b) ORDER BY a DESC SEPARATOR '\n') FROM t
+mysql,mariadb | SELECT NOW(6), CURRENT_TIMESTAMP(3), UTC_TIMESTAMP(), LOCALTIME, SYSDATE()
+mysql,mariadb | SELECT * FROM t WHERE created_at >= '2024-01-01' AND created_at < '2024-01-01' + INTERVAL 1 MONTH
+mysql,mariadb | SELECT INET_NTOA(ip), UUID(), MD5(a), SHA2(a, 256), CRC32(a) FROM t
+mysql,mariadb | SELECT EXISTS(SELECT 1 FROM t WHERE a = 1) AS found
+mysql,mariadb | SELECT 1 AS `a b`, 2 AS 'c d', 3 AS "e f"
+mysql,mariadb | SELECT * FROM performance_schema.threads WHERE PROCESSLIST_STATE IS NOT NULL
+mysql,mariadb | SELECT * FROM sys.schema_unused_indexes
+mysql,mariadb | SHOW INDEX FROM users WHERE Key_name = 'PRIMARY'
+mysql,mariadb | SHOW FULL COLUMNS FROM `users` FROM `app`
+mysql,mariadb | SHOW FULL TABLES FROM app LIKE 'a%'
+mysql,mariadb | SHOW SCHEMAS
+mysql,mariadb | SHOW VARIABLES WHERE Variable_name IN ('version', 'sql_mode')
+mysql,mariadb | SHOW CREATE USER 'a'@'%'
+mysql,mariadb | SHOW MASTER STATUS
+mysql,mariadb | SHOW COUNT(*) WARNINGS
+mysql,mariadb | SHOW STORAGE ENGINES
+mysql,mariadb | SHOW PRIVILEGES
+mysql | SHOW BINARY LOG STATUS
+mysql | EXPLAIN FORMAT='json' SELECT 1
+mysql | EXPLAIN TABLE t
+postgres | SELECT u.id, u.name, u.user, u.table, u.order FROM u
+postgres | SELECT * FROM users u WHERE u.created_at >= CURRENT_DATE - INTERVAL '30 days' AND u.data->>'plan' = 'pro' AND (u.data->'limits'->>'seats')::int > 5
+postgres | SELECT date_trunc('week', created_at)::date AS week, count(*) FILTER (WHERE status = 'paid') AS paid, sum(total)::numeric(12,2) FROM orders GROUP BY 1 ORDER BY 1 DESC LIMIT 12
+postgres | SELECT schemaname, relname, n_live_tup, n_dead_tup, last_autovacuum FROM pg_stat_user_tables ORDER BY n_dead_tup DESC
+postgres | SELECT a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull FROM pg_attribute a WHERE a.attrelid = 'public.users'::regclass AND a.attnum > 0 AND NOT a.attisdropped ORDER BY a.attnum
+postgres | SELECT tc.table_name, kcu.column_name, ccu.table_name AS foreign_table FROM information_schema.table_constraints AS tc JOIN information_schema.key_column_usage AS kcu ON tc.constraint_name = kcu.constraint_name AND tc.table_schema = kcu.table_schema JOIN information_schema.constraint_column_usage AS ccu ON ccu.constraint_name = tc.constraint_name WHERE tc.constraint_type = 'FOREIGN KEY'
+postgres | SELECT blocked.pid, blocking.pid, blocked.query FROM pg_stat_activity blocked JOIN pg_stat_activity blocking ON blocking.pid = ANY(pg_blocking_pids(blocked.pid))
+postgres | SELECT i.relname, ix.indisunique, pg_get_indexdef(ix.indexrelid) FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid WHERE ix.indrelid = 'users'::regclass
+postgres | SELECT e.enumlabel FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid WHERE t.typname = 'mood' ORDER BY e.enumsortorder
+postgres | SELECT (SELECT json_agg(row_to_json(t)) FROM (SELECT id, name FROM users LIMIT 5) t) AS j
+postgres | SELECT json_agg(json_build_object('id', id) ORDER BY id) FILTER (WHERE id IS NOT NULL) FROM users
+postgres | SELECT (regexp_matches(name, '(\w+)@(\w+)'))[1] FROM users
+postgres | SELECT (array_agg(id ORDER BY created_at DESC))[1] FROM orders GROUP BY user_id
+postgres | SELECT regexp_replace(name, '\s+', ' ', 'g') FROM users
+postgres | SELECT split_part(email, '@', 2) AS domain, count(*) FROM users GROUP BY domain ORDER BY count DESC
+postgres | SELECT * FROM users WHERE id = '6ec0bd7f-11c0-43da-975e-2a8ad9ebae0b'::uuid
+postgres | SELECT * FROM t WHERE r && tsrange('2024-01-01', '2024-02-01', '[)')
+postgres | SELECT t.* FROM (VALUES (1, 'a'::text), (2, 'b')) t(id, name) JOIN u ON u.id = t.id
+postgres | SELECT x.* FROM users u, LATERAL (SELECT u.id * 2 AS d) x
+postgres | SELECT * FROM crosstab('select 1') AS ct(a int, b int)
+postgres | SELECT width_bucket(x, 0, 100, 10) AS b, count(*) FROM t GROUP BY b
+postgres | SELECT DISTINCT a, b FROM t WHERE a IS TRUE OR b IS NOT UNKNOWN
+postgres | SELECT age(now(), created_at), to_char(created_at, 'YYYY-MM-DD HH24:MI') FROM users
+postgres | SELECT timestamp '2024-01-01', timestamptz '2024-01-01 00:00+00', time '10:00', date '2024-01-01' + 1
+postgres | SELECT CAST(now() AS timestamp with time zone), now()::timestamp without time zone, 1::double precision, 'x'::character varying(10)
+postgres | SELECT a::int[], b::text[] FROM t
+postgres | SELECT * FROM t WHERE a = ALL(ARRAY[1,2]) OR a <> ALL('{1,2}'::int[]) OR a NOT ILIKE ALL(ARRAY['x'])
+postgres | SELECT data #- '{a}', data - 'b', data || '{"c":1}', data ->> 0 FROM docs
+postgres | SELECT jsonb_path_query_array(data, '$.a[*] ? (@ > 1)') FROM docs
+postgres | SELECT ts_rank(to_tsvector('english', body), plainto_tsquery('x')) AS rank FROM docs ORDER BY rank DESC
+postgres | SELECT ST_AsText(geom), ST_Distance(a.geom, b.geom) FROM a, b WHERE a.geom && b.geom
+postgres | SELECT * FROM items ORDER BY embedding <=> '[1,2,3]'::vector LIMIT 5
+postgres | WITH RECURSIVE t AS (SELECT 1 AS n UNION SELECT n + 1 FROM t WHERE n < 5) SEARCH DEPTH FIRST BY n SET ord SELECT * FROM t
+postgres | WITH RECURSIVE t(n) AS (VALUES (1) UNION ALL SELECT n+1 FROM t WHERE n < 100) SELECT sum(n) FROM t
+postgres | SELECT * FROM ROWS FROM (generate_series(1,3), generate_series(1,2)) AS x(a, b)
+postgres | SELECT lag(x) OVER w, x - lag(x) OVER w AS diff FROM t WINDOW w AS (PARTITION BY g ORDER BY d)
+postgres | SELECT sum(x) OVER (ORDER BY d ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING EXCLUDE CURRENT ROW) FROM t
+postgres | SELECT GREATEST(1, 2), LEAST(1, 2), NULLIF(a, ''), a IS NULL, a ISNULL, b NOTNULL FROM t
+postgres | SELECT count(*) AS "Total Count", max(x) "Max" FROM t
+postgres | SELECT current_setting('server_version'), version(), pg_backend_pid()
+postgres | SELECT * FROM t WHERE (a, b) = (SELECT 1, 2)
+postgres | SELECT * FROM t WHERE a % 2 = 0 AND b # 3 = 1 AND ~c = 2
+postgres | SELECT format('%s-%s', a, b), quote_ident(a), md5(a) FROM t
+postgres | SELECT x FROM t ORDER BY x USING >
+postgres | SELECT * FROM t ORDER BY 1 DESC NULLS LAST, 2 ASC NULLS FIRST FETCH NEXT 10 ROWS WITH TIES
+postgres | SELECT U.ID, U.NAME FROM PUBLIC.USERS U
+postgres | SELECT name, setting FROM pg_settings WHERE name LIKE '%mem%'
+postgres | SELECT * FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 10
+postgres | SELECT grantee, privilege_type FROM information_schema.role_table_grants WHERE table_name='users'
+postgres | SELECT xmlelement(name foo, 'x')
+postgres | SHOW work_mem
+postgres | SHOW TIME ZONE
+postgres | SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'postgis')
+postgres | SELECT a FROM t GROUP BY ALL
+postgres | SELECT * FROM t AS x (a, b)
+postgres | SELECT * FROM t WHERE a COLLATE "da_DK" > 'x'
+postgres | SELECT * FROM t WHERE a OPERATOR(pg_catalog.=) 1
+postgres | SELECT GROUPING(a), a FROM t GROUP BY ROLLUP(a)
+postgres | SELECT unnest(tags) AS tag, count(*) FROM posts GROUP BY tag
+postgres | SELECT id FROM t WHERE d <@ daterange('2024-01-01', NULL)
+sqlite | SELECT date('now', 'start of month', '+1 month'), julianday('now') - julianday(d), unixepoch() FROM t
+sqlite | SELECT printf('%.2f', a), hex(randomblob(4)), last_insert_rowid(), changes(), sqlite_version()
+sqlite | SELECT * FROM t WHERE name MATCH 'foo*'
+sqlite | SELECT * FROM t NOT INDEXED WHERE a = 1
+sqlite | SELECT CAST(a AS TEXT), CAST(b AS REAL), CAST(c AS INTEGER) FROM t
+sqlite | SELECT highlight(docs, 0, '<b>', '</b>') FROM docs WHERE docs MATCH 'x' ORDER BY rank
+sqlite | SELECT sum(a) FILTER (WHERE b), total(c) FROM t
+sqlite | SELECT * FROM (VALUES (1, 2), (3, 4))
+sqlite | SELECT t.id, j.value, j.key FROM t, json_tree(t.data) AS j WHERE j.type = 'text'
+sqlite | SELECT a IS DISTINCT FROM b FROM t
+sqlite | SELECT * FROM t WHERE a = ?1 OR b = :name OR c = @x
+sqlite | SELECT 'a' || CASE WHEN b THEN 'c' END FROM t
+sqlite | SELECT * FROM t WHERE a REGEXP 'x'
+sqlite | SELECT group_concat(a, ',' ORDER BY b) FROM t
+mssql | SELECT u.[user], u.[order], u.[key] AS k FROM dbo.[Users] AS u WHERE u.[date] > '20240101'
+mssql | SELECT TOP (100) o.OrderID, c.CompanyName, SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)) AS Total FROM Orders o INNER JOIN Customers c ON o.CustomerID = c.CustomerID INNER JOIN [Order Details] od ON o.OrderID = od.OrderID WHERE o.OrderDate >= DATEADD(MONTH, -6, GETDATE()) GROUP BY o.OrderID, c.CompanyName ORDER BY Total DESC
+mssql | SELECT FORMAT(d, 'yyyy-MM'), YEAR(d), EOMONTH(d), DATEFROMPARTS(2024, 1, 1), SYSDATETIME(), DATENAME(weekday, d), DATEPART(year, d) FROM t
+mssql | SELECT CONVERT(nvarchar(max), x), CAST(x AS decimal(18, 4)), CAST(x AS float), CAST(x AS bit), CAST(x AS varbinary(max)) FROM t
+mssql | SELECT c.name, t.name AS type, c.max_length, c.is_nullable FROM sys.columns c JOIN sys.types t ON c.user_type_id = t.user_type_id WHERE c.object_id = OBJECT_ID('dbo.Users')
+mssql | SELECT i.name, i.type_desc, ic.key_ordinal FROM sys.indexes i INNER JOIN sys.index_columns ic ON i.object_id = ic.object_id AND i.index_id = ic.index_id WHERE i.object_id = OBJECT_ID(N'dbo.Users')
+mssql | SELECT * FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE'
+mssql | SELECT fk.name, OBJECT_NAME(fk.parent_object_id) AS tbl, fk.delete_referential_action_desc FROM sys.foreign_keys fk
+mssql | SELECT * FROM t WITH (INDEX(ix_a), NOLOCK)
+mssql | SELECT * FROM t WITH (INDEX = ix_a)
+mssql | SELECT * FROM t WITH (READUNCOMMITTED) WHERE a = 1
+mssql | SELECT * FROM t WITH (UPDLOCK, HOLDLOCK) WHERE a = 1
+mssql | SELECT ISNULL(NULLIF(LTRIM(RTRIM(a)), ''), 'n/a') + ' ' + CAST(b AS varchar(10)) AS x FROM t
+mssql | SELECT 'Total' = COUNT(*) FROM t
+mssql | SELECT id 'My Id' FROM t
+mssql | SELECT CHARINDEX('a', b), PATINDEX('%a%', b), SUBSTRING(b, 1, 3), LEFT(b, 1), RIGHT(b, 1), REPLICATE('x', 3) FROM t
+mssql | SELECT SUM(x) OVER (PARTITION BY g ORDER BY d ROWS UNBOUNDED PRECEDING) FROM t
+mssql | SELECT * FROM t1 LEFT LOOP JOIN t2 ON t1.a = t2.a
+mssql | SELECT v.n FROM (VALUES (1), (2), (3)) AS v(n)
+mssql | SELECT * FROM dbo.fn_split('a,b', ',') f
+mssql | SELECT * FROM CONTAINSTABLE(docs, body, 'x') k
+mssql | SELECT * FROM docs WHERE CONTAINS(body, 'x') AND FREETEXT(title, 'y')
+mssql | SELECT qs.execution_count, SUBSTRING(st.text, 1, 100) AS q FROM sys.dm_exec_query_stats AS qs CROSS APPLY sys.dm_exec_sql_text(qs.sql_handle) AS st ORDER BY qs.total_worker_time DESC
+mssql | SELECT x.n.value('(./a)[1]', 'int') FROM t CROSS APPLY t.doc.nodes('/r') AS x(n)
+mssql | SELECT * FROM t FOR XML RAW, ELEMENTS
+mssql | SELECT * FROM t FOR XML AUTO, ROOT('r')
+mssql | SELECT DB_ID(), SERVERPROPERTY('ProductVersion'), SUSER_SNAME(), CURRENT_USER, SYSTEM_USER, USER
+mssql | SELECT COUNT_BIG(*), CHECKSUM(*), NEWID() FROM t
+mssql | SELECT a FROM t WHERE b COLLATE Latin1_General_CI_AS = 'x'
+mssql | SELECT * FROM a FULL JOIN b ON a.id = b.id WHERE a.id IS NULL OR b.id IS NULL
+mssql | SELECT * FROM t TABLESAMPLE (10 PERCENT)
+mssql | SELECT 1 AS x ORDER BY (SELECT NULL) OFFSET 0 ROWS
+mssql | SELECT PARSENAME('a.b', 1), CONCAT_WS(',', a, b), TRIM(a), GREATEST(1, 2) FROM t
+mssql | SELECT type, COUNT(*) FROM sys.objects GROUP BY type
+mssql | SELECT plan_handle, query_plan FROM sys.dm_exec_cached_plans CROSS APPLY sys.dm_exec_query_plan(plan_handle)
+mssql | SELECT * FROM t OPTION (MAXRECURSION 0)
+mssql | SELECT s.name AS [schema], t.name AS [table] FROM sys.tables t JOIN sys.schemas s ON s.schema_id = t.schema_id
+clickhouse | SELECT toDate(ts) AS d, uniqExact(user_id) AS dau FROM events WHERE ts >= today() - 30 GROUP BY d ORDER BY d ASC
+clickhouse | SELECT name, value FROM system.settings WHERE changed
+clickhouse | SELECT name, value, readonly FROM system.settings WHERE readonly = 0
+clickhouse | SELECT event, count() AS c FROM events GROUP BY event ORDER BY c DESC LIMIT 10 SETTINGS max_threads = 4
+clickhouse | SELECT * FROM events WHERE has(tags, 'x') AND notEmpty(name) AND url LIKE '%x%' LIMIT 10
+clickhouse | SELECT quantiles(0.5, 0.9, 0.99)(duration) AS q FROM events
+clickhouse | SELECT argMax(status, ts), groupArray(10)(id), groupUniqArray(x), anyLast(y) FROM events
+clickhouse | SELECT JSONExtractString(data, 'a', 'b'), data.a.b, visitParamExtractInt(data, 'x') FROM events
+clickhouse | SELECT arrayJoin([1, 2, 3]) AS x
+clickhouse | SELECT tupleElement((1, 2), 1), t.1, t.2 FROM (SELECT (1, 2) AS t)
+clickhouse | SELECT toUInt32('1')::UInt64, toDateTime('2024-01-01 00:00:00', 'UTC'), toDecimal64(1.5, 2)
+clickhouse | SELECT * FROM cluster('c', db.t)
+clickhouse | SELECT * FROM s3('https://b/x.parquet', 'Parquet')
+clickhouse | SELECT * FROM merge('db', '^t')
+clickhouse | SELECT * FROM events FINAL PREWHERE a = 1 WHERE b = 2 GROUP BY c HAVING count() > 1 ORDER BY d LIMIT 1 OFFSET 2
+clickhouse | SELECT * FROM a INNER ANY JOIN b ON a.id = b.id
+clickhouse | SELECT * FROM a LEFT ANTI JOIN b ON a.id = b.id
+clickhouse | SELECT runningDifference(x), neighbor(x, 1), lagInFrame(x) OVER (ORDER BY d ROWS BETWEEN 1 PRECEDING AND 1 PRECEDING) FROM t
+clickhouse | SELECT count() FROM events WHERE ts BETWEEN toDateTime('2024-01-01') AND now() AND NOT isNull(x)
+clickhouse | SELECT dateDiff('day', a, b), dateAdd(DAY, 1, a), a + toIntervalDay(1), formatDateTime(a, '%Y') FROM t
+clickhouse | SELECT * FROM t ORDER BY a LIMIT 5 WITH TIES
+clickhouse | SELECT a, b FROM t GROUP BY ALL
+clickhouse | SELECT {p:UInt32}
+clickhouse | SELECT * APPLY(sum) FROM t
+clickhouse | SELECT t.* EXCEPT(a, b) FROM t
+clickhouse | SELECT * FROM events WHERE date = '2024-01-01' FORMAT Vertical
+clickhouse | SELECT 1 SETTINGS max_threads = 1 FORMAT JSON
+clickhouse | SELECT x FROM t WHERE x IN tuple(1, 2) AND (a, b) IN (SELECT a, b FROM u)
+clickhouse | WITH (SELECT max(ts) FROM events) AS m SELECT * FROM events WHERE ts = m
+clickhouse | WITH x AS (SELECT 1 AS a) SELECT a FROM x FORMAT TSV
+clickhouse | SHOW TABLES FROM system LIKE '%log%'
+clickhouse | SHOW COLUMNS FROM users
+clickhouse | SHOW CLUSTERS
+clickhouse | SHOW SETTINGS LIKE 'max%'
+clickhouse | SHOW FUNCTIONS
+clickhouse | SHOW CREATE VIEW v
+clickhouse | SHOW USERS
+clickhouse | EXPLAIN QUERY TREE SELECT 1
+clickhouse | EXPLAIN PLAN indexes = 1, actions = 1 SELECT * FROM t
+clickhouse | EXPLAIN json = 1 SELECT 1
+clickhouse | SELECT * FROM t WINDOW w AS (PARTITION BY a)
+clickhouse | SELECT 1 LIMIT 1 UNION ALL SELECT 2
+clickhouse | SELECT 1 UNION DISTINCT SELECT 2
+all | SELECT id FROM jobs WHERE locked = 1 AND l.offset > 2 ORDER BY locked DESC
+all | SELECT COUNT(locked) FROM jobs WHERE locked IS NOT NULL
+all | SELECT DISTINCT * FROM t
+all | SELECT ALL a FROM t
+all | SELECT t.* FROM t WHERE t.index IN (1, 2) AND t.show = 1 AND t.end >= 3
+mysql,mariadb | SELECT @@session.read_only, @@global.port, @@global.sql_mode
+postgres | SELECT a.index, a.user, a.key, a.default, a.check, a.end FROM a WHERE a.group = 1
+all | SELECT id, index_name, year, month FROM t WHERE year = 2024 AND month IN (1, 2) GROUP BY year, month ORDER BY year, month
+clickhouse | SELECT x::Nullable(Date), y::Array(DateTime), CAST(z AS LowCardinality(String)), CAST(w AS Map(String, Date)), CAST(v AS Array(Interval)) FROM t
+postgres | SELECT x::varchar(5), y::time(3), z::bit varying(3) FROM t
+mysql,mariadb | SELECT CAST(a AS CHAR(10)), CAST(b AS TIME(3)), CONVERT(c, DATETIME(6)) FROM t
+all | SELECT SUM(value), COUNT(DISTINCT type), MIN(date), MAX(time) FROM t
+all | SELECT COALESCE(value, comment), CONCAT(first, last) FROM t
+mysql | SELECT * FROM t WHERE id = 1
+postgres | SHOW CATALOGS
+postgres | SELECT * FROM t LIMIT 5

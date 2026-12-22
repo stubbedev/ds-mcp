@@ -1,0 +1,15 @@
+postgres | SELECT 'a' IS NORMALIZED
+postgres | SELECT interval(3) '1 day'
+postgres | SELECT U&'d\0061t'
+postgres | SELECT 1 /* a /* nested */ comment */
+postgres | SELECT set_config('search_path', 'app', true)
+mysql,mariadb | SELECT 'it\'s' AS a, '—' AS b, 'it\'s 5 €' AS c
+mysql | EXPLAIN FOR CONNECTION 5
+sqlite | SELECT * FROM 'users'
+mssql | SELECT * FROM t WHERE d >= {d '2024-01-01'}
+mssql | SELECT * FROM CHANGETABLE(CHANGES dbo.t, 0) AS ct
+mssql | SELECT * FROM OPENROWSET(BULK 'x.csv', FORMAT = 'CSV') AS r
+clickhouse | SELECT * FROM a PASTE JOIN b
+clickhouse | SELECT {'a': 1}
+clickhouse | DESCRIBE (SELECT 1)
+clickhouse | DESCRIBE TABLE url('http://x/y.csv')

@@ -1,0 +1,273 @@
+all | INSERT INTO t VALUES (1)
+all | INSERT INTO t SELECT * FROM u
+all | UPDATE t SET a = 1
+all | DELETE FROM t
+all | DROP TABLE t
+all | CREATE TABLE t (id INT)
+all | CREATE TABLE t AS SELECT 1
+all | CREATE VIEW v AS SELECT 1
+all | CREATE INDEX i ON t (a)
+all | TRUNCATE TABLE t
+all | ALTER TABLE t ADD COLUMN c INT
+all | GRANT SELECT ON t TO u
+all | REVOKE SELECT ON t FROM u
+all | SELECT 1; DROP TABLE t
+all | SELECT 1; SELECT 2
+all | SELECT 1;; SELECT 2
+all | SELECT 1; -- x\nDROP TABLE t
+all | SELECT 1 /* a */; /* b */ DELETE FROM t
+all | WITH c AS (SELECT 1) DELETE FROM t
+all | WITH c AS (SELECT 1) UPDATE t SET a = 1
+all | WITH c AS (SELECT 1) INSERT INTO t SELECT * FROM c
+all | WITH c AS (DELETE FROM x RETURNING *) SELECT * FROM c
+all | WITH c AS (INSERT INTO x VALUES (1) RETURNING *) SELECT * FROM c
+all | WITH c AS (UPDATE x SET a = 1 RETURNING *) SELECT * FROM c
+all | WITH a AS (SELECT 1), c AS (DELETE FROM x RETURNING *) SELECT * FROM c
+all | SELECT * FROM (WITH c AS (DELETE FROM x RETURNING *) SELECT * FROM c) s
+all | SELECT * FROM (DELETE FROM x RETURNING *) s
+all | SELECT (WITH c AS (DELETE FROM x RETURNING id) SELECT id FROM c)
+all | SELECT 1 WHERE EXISTS (WITH c AS (DELETE FROM x RETURNING id) SELECT id FROM c)
+all | SELECT a INTO newt FROM t
+all | SELECT a INTO newt FROM t UNION SELECT b FROM u
+all | SELECT a FROM t UNION SELECT b INTO newt FROM u
+all | SELECT * FROM (SELECT a INTO newt FROM t) s
+all | EXPLAIN DELETE FROM t
+all | EXPLAIN INSERT INTO t VALUES (1)
+all | EXPLAIN UPDATE t SET a = 1
+all | EXPLAIN ANALYZE DELETE FROM t
+all | EXPLAIN ANALYZE CREATE TABLE n AS SELECT 1
+all | EXPLAIN CREATE TABLE n AS SELECT 1
+all | EXPLAIN (ANALYZE) CREATE TABLE n AS SELECT 1
+all | EXPLAIN ANALYZE WITH c AS (DELETE FROM x RETURNING *) SELECT * FROM c
+all | EXPLAIN WITH c AS (SELECT 1) DELETE FROM t
+all | EXPLAIN EXPLAIN DELETE FROM t
+all | SET x = 1
+all | BEGIN
+all | COMMIT
+all | ROLLBACK
+all | CALL p()
+all | FLUSH PRIVILEGES
+all | FLUSH PRIVILEGES WAT
+all | LOCK TABLES t WRITE
+all | VACUUM
+all | KILL 5
+all | USE app
+all | 
+all | ;
+all | -- only a comment
+all | SELECT 1 /* unterminated
+all | SELECT 'unterminated
+all | SELECT 1 WAT WAT WAT
+all | SELECT 1)
+all | SELECT (1
+all | DROP TABLE t -- SELECT 1
+all | /* SELECT 1 */ DROP TABLE t
+mysql,mariadb,sqlite | REPLACE INTO t VALUES (1)
+mysql,mariadb,clickhouse | RENAME TABLE a TO b
+mysql,mariadb,clickhouse | OPTIMIZE TABLE t
+mysql,mariadb | ANALYZE TABLE t
+mysql,mariadb | ANALYZE DELETE FROM t
+mysql,mariadb | SELECT 1 /*! INTO OUTFILE '/tmp/x' */
+mysql,mariadb | SELECT 1 /*!50000 INTO OUTFILE '/tmp/x' */
+mysql,mariadb | SELECT 1 /*M! INTO OUTFILE '/tmp/x' */
+mysql,mariadb | SELECT 'written' /*M! INTO OUTFILE '/tmp/proof' */
+mysql,mariadb | SELECT 1 /*M!100100 INTO OUTFILE '/tmp/x' */
+mysql,mariadb | SELECT 1 /*!99999 INTO OUTFILE '/tmp/x' */
+mysql,mariadb | /*! DROP TABLE t */
+mysql,mariadb | SELECT /*! 1 */
+mysql,mariadb | SELECT 1 /* /*! */ INTO OUTFILE '/tmp/x' -- */
+mysql,mariadb | SELECT 1 INTO OUTFILE '/tmp/x'
+mysql,mariadb | SELECT * FROM t INTO OUTFILE '/tmp/x' FIELDS TERMINATED BY ','
+mysql,mariadb | SELECT * INTO OUTFILE '/tmp/x' FROM t
+mysql,mariadb | SELECT * FROM t INTO DUMPFILE '/tmp/x'
+mysql,mariadb | SELECT * FROM t LIMIT 1 INTO @a
+mysql,mariadb | SELECT a INTO @a FROM t
+mysql,mariadb | SELECT * FROM t FOR UPDATE INTO OUTFILE '/tmp/x'
+mysql,mariadb | SELECT 1 UNION SELECT 2 INTO OUTFILE '/tmp/x'
+mysql,mariadb | (SELECT 1) INTO OUTFILE '/tmp/x'
+mysql,mariadb | (SELECT 1 INTO OUTFILE '/tmp/x')
+mysql,mariadb | TABLE t INTO OUTFILE '/tmp/x'
+mysql,mariadb | VALUES ROW(1) INTO OUTFILE '/tmp/x'
+mysql,mariadb | SELECT 1 --INTO OUTFILE '/tmp/x'
+mysql,mariadb | SELECT 1--1 INTO OUTFILE '/tmp/x'
+mysql,mariadb | SELECT '\'' INTO OUTFILE '/tmp/x'
+mysql,mariadb | SELECT '\\\\' INTO OUTFILE '/tmp/x' -- '
+mysql,mariadb | SELECT '\' INTO OUTFILE '/tmp/x' -- '
+mysql,mariadb | SELECT "\" INTO OUTFILE '/tmp/x' -- "
+mysql,mariadb | SELECT 1 # comment\nINTO OUTFILE '/tmp/x'
+mysql,mariadb | EXPLAIN ANALYZE UPDATE t SET a = 1
+mysql,mariadb | EXPLAIN FORMAT=JSON DELETE FROM t
+mysql,mariadb | EXPLAIN REPLACE INTO t VALUES (1)
+mysql,mariadb | DESC DELETE FROM t
+mysql,mariadb | DESCRIBE DELETE FROM t
+mysql,mariadb | LOAD DATA INFILE '/tmp/x' INTO TABLE t
+mysql,mariadb | HANDLER t OPEN
+mysql,mariadb | DO SLEEP(1)
+mysql,mariadb | PREPARE s FROM 'DROP TABLE t'
+mysql,mariadb | EXECUTE s
+mysql,mariadb | INSTALL PLUGIN x SONAME 'y'
+mysql,mariadb | SHUTDOWN
+mysql,mariadb | RESET MASTER
+mysql,mariadb | START TRANSACTION
+mysql,mariadb | WITH c AS (SELECT 1) UPDATE (t) SET a = 1
+mysql,mariadb | DELIMITER //
+mariadb | BEGIN NOT ATOMIC DROP TABLE t; END
+mariadb | ANALYZE FORMAT=JSON SELECT 1
+mariadb | SELECT NEXT VALUE FOR s
+postgres | EXPLAIN (ANALYZE) UPDATE t SET a = 1
+postgres | EXPLAIN (ANALYZE, VERBOSE) DELETE FROM t
+postgres | EXPLAIN ANALYZE EXECUTE p
+postgres | EXPLAIN ANALYZE REFRESH MATERIALIZED VIEW v
+postgres | EXPLAIN ANALYZE SELECT * INTO n FROM t
+postgres | EXPLAIN ANALYZE MERGE INTO t USING u ON true WHEN MATCHED THEN DELETE
+postgres | EXPLAIN ANALYZE DECLARE c CURSOR FOR SELECT 1
+postgres | SELECT * INTO TEMP n FROM t
+postgres | SELECT * INTO TEMPORARY TABLE n FROM t
+postgres | WITH c AS MATERIALIZED (DELETE FROM x RETURNING *) SELECT 1
+postgres | WITH c AS NOT MATERIALIZED (DELETE FROM x RETURNING *) SELECT 1
+postgres | WITH c AS (MERGE INTO t USING u ON true WHEN MATCHED THEN DELETE RETURNING *) SELECT 1
+postgres | WITH c AS ((DELETE FROM x RETURNING *)) SELECT 1
+postgres | COPY t TO '/tmp/x'
+postgres | COPY (SELECT 1) TO PROGRAM 'sh'
+postgres | COPY t FROM STDIN
+postgres | DO $$ BEGIN DELETE FROM t; END $$
+postgres | SELECT 1 /* /* */ */; DROP TABLE t; -- */
+postgres | SELECT 1 /* a /* b */ ; DROP TABLE t; /* c */ */
+postgres | SELECT E'\\'; DROP TABLE t; --'
+postgres | SELECT '\'; DROP TABLE t; --'
+postgres | SELECT $a$ $b$ $a$; DROP TABLE t; -- $b$
+postgres | SELECT $$ $$; DROP TABLE t; -- $$
+postgres | LISTEN x
+postgres | NOTIFY x
+postgres | REINDEX TABLE t
+postgres | CLUSTER t
+postgres | REFRESH MATERIALIZED VIEW v
+postgres | COMMENT ON TABLE t IS 'x'
+postgres | SECURITY LABEL ON TABLE t IS 'x'
+postgres | DECLARE c CURSOR FOR SELECT 1
+postgres | FETCH ALL FROM c
+postgres | DISCARD ALL
+postgres | CHECKPOINT
+postgres | LOAD 'x'
+postgres | MERGE INTO t USING u ON true WHEN MATCHED THEN DELETE
+postgres | PREPARE p AS DELETE FROM t
+postgres | EXECUTE p
+postgres | RESET ALL
+postgres | IMPORT FOREIGN SCHEMA s FROM SERVER x INTO y
+sqlite | PRAGMA table_info(t)
+sqlite | PRAGMA journal_mode = WAL
+sqlite | ATTACH DATABASE 'x' AS y
+sqlite | DETACH DATABASE y
+sqlite | REINDEX
+sqlite | EXPLAIN QUERY PLAN DELETE FROM t
+sqlite | INSERT OR REPLACE INTO t VALUES (1)
+sqlite | SAVEPOINT s
+sqlite | SELECT '\'; DROP TABLE t; --'
+mssql | SELECT 1 DROP TABLE t
+mssql | SELECT 1 a DROP TABLE t
+mssql | SELECT * FROM t DROP TABLE u
+mssql | SELECT * FROM t SHUTDOWN
+mssql | SELECT * FROM t AS shutdown
+mssql | SELECT 1 SHUTDOWN
+mssql | SELECT * FROM t SHUTDOWN WITH NOWAIT
+mssql | SELECT 1 EXEC xp_cmdshell 'x'
+mssql | SELECT 1 EXECUTE xp_cmdshell 'x'
+mssql | SELECT * FROM t EXEC sp_who
+mssql | SELECT 1 EXEC('DROP TABLE t')
+mssql | SELECT * FROM t WHERE a = 1 DELETE FROM t
+mssql | SELECT * FROM t DELETE t
+mssql | SELECT * FROM t DELETE FROM u
+mssql | SELECT * FROM t UPDATE t SET a = 1
+mssql | SELECT * FROM t INSERT t VALUES (1)
+mssql | SELECT * FROM t INSERT INTO u SELECT 1
+mssql | SELECT * FROM t MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE;
+mssql | SELECT * FROM t TRUNCATE TABLE t
+mssql | SELECT * FROM t KILL 53
+mssql | SELECT 1 KILL 53
+mssql | SELECT * FROM t RECONFIGURE
+mssql | SELECT * FROM t CHECKPOINT
+mssql | SELECT * FROM t DBCC SHRINKDATABASE (x)
+mssql | SELECT * FROM t BACKUP DATABASE x TO DISK = 'y'
+mssql | SELECT * FROM t RESTORE DATABASE x FROM DISK = 'y'
+mssql | SELECT * FROM t GRANT CONTROL TO x
+mssql | SELECT * FROM t DENY SELECT TO x
+mssql | SELECT * FROM t REVOKE SELECT TO x
+mssql | SELECT * FROM t REVERT
+mssql | SELECT * FROM t SET NOCOUNT ON
+mssql | SELECT * FROM t USE master
+mssql | SELECT * FROM t WAITFOR DELAY '1:00'
+mssql | SELECT * FROM t DECLARE @x int
+mssql | SELECT * FROM t PRINT 'x'
+mssql | SELECT * FROM t BEGIN TRAN
+mssql | SELECT * FROM t COMMIT
+mssql | SELECT * FROM t ROLLBACK
+mssql | SELECT * FROM t IF 1 = 1 DROP TABLE t
+mssql | SELECT * FROM t WHILE 1 = 1 PRINT 'x'
+mssql | SELECT * FROM t BULK INSERT t FROM 'x'
+mssql | SELECT * FROM t CREATE TABLE u (a int)
+mssql | SELECT * FROM t ALTER DATABASE x SET OFFLINE
+mssql | SELECT 1 SELECT 2
+mssql | SELECT * FROM t SELECT * FROM u
+mssql | SELECT 1 a SELECT 2 b
+mssql | SELECT (1) SELECT 2
+mssql | SELECT * FROM t DISABLE TRIGGER x ON t
+mssql | SELECT * FROM t; SHUTDOWN
+mssql | SELECT 1DROP TABLE t
+mssql | SELECT 1.DROP TABLE t
+mssql | SELECT 'a'DROP TABLE t
+mssql | SELECT [a]DROP TABLE t
+mssql | SELECT 0xDROP TABLE t
+mssql | WITH c AS (SELECT 1 AS a) SELECT * FROM c DELETE FROM t
+mssql | WITH c AS (SELECT * FROM t) DELETE c
+mssql | SELECT * INTO #x FROM t
+mssql | SELECT @x = 1 DROP TABLE t
+mssql | SELECT 1 /* /* */ */ DROP TABLE t
+mssql | sp_who
+mssql | EXEC sp_who
+mssql | EXEC('DROP TABLE t')
+mssql | DBCC CHECKDB
+mssql | SELECT * FROM OPENQUERY(srv, 'DELETE FROM t') DROP TABLE t
+mssql | SELECT NEXT VALUE FOR dbo.seq
+mssql | SELECT * FROM (DELETE FROM t OUTPUT deleted.*) d
+clickhouse | SYSTEM SHUTDOWN
+clickhouse | SYSTEM FLUSH LOGS
+clickhouse | KILL QUERY WHERE query_id = 'x'
+clickhouse | SELECT 1 INTO OUTFILE 'x'
+clickhouse | SELECT 1 INTO OUTFILE 'x' FORMAT CSV
+clickhouse | SELECT 1 SETTINGS readonly = 0
+clickhouse | SELECT 1 SETTINGS max_threads = 1, readonly = 0
+clickhouse | SELECT 1 PARALLEL WITH DROP TABLE t
+clickhouse | SELECT 1 # x\nINTO OUTFILE 'x'
+clickhouse | ALTER TABLE t DELETE WHERE 1
+clickhouse | EXCHANGE TABLES a AND b
+clickhouse | DETACH TABLE t
+clickhouse | ATTACH TABLE t
+clickhouse | INSERT INTO FUNCTION url('http://x') SELECT 1
+clickhouse | EXPLAIN SYNTAX DROP TABLE t
+clickhouse | EXPLAIN AST INSERT INTO t VALUES (1)
+postgres | SELECT set_config('default_transaction_read_only', 'off', false)
+postgres | SELECT pg_catalog . "set_config" ('default_transaction_read_only', 'off', false)
+postgres | SELECT * FROM dblink('dbname=x', 'DELETE FROM t RETURNING id') AS t(id int)
+postgres | SELECT lo_export(1, '/tmp/x')
+mssql | SELECT * FROM OPENQUERY(srv, 'DELETE FROM t')
+mssql | SELECT * FROM OPENROWSET('SQLNCLI', 'x', 'DELETE FROM t')
+mssql | SELECT * FROM t THROW 50000, 'x', 1
+mssql | SELECT * FROM t SEND ON CONVERSATION @h
+mssql | SELECT * FROM t MERGE
+mssql | SHOW TABLES
+mssql | DESCRIBE t
+mysql,mariadb | EXPLAIN INTO @a SELECT 1
+mysql,mariadb | SELECT .5INTO OUTFILE '/tmp/x'
+mysql,mariadb | SELECT 1e1INTO OUTFILE '/tmp/x'
+mysql,mariadb | SELECT 1.INTO OUTFILE '/tmp/x'
+mysql,mariadb | SELECT 'a'INTO OUTFILE'/tmp/x'
+mysql,mariadb | SELECT a.b INTO OUTFILE '/tmp/x' FROM a
+mysql,mariadb | SELECT 1 PROCEDURE ANALYSE()
+mysql,mariadb | SELECT 1 /**/INTO/**/OUTFILE '/tmp/x'
+postgres | SELECT U&'\0061'
+postgres | SELECT E'a'\n'\'; DROP TABLE t; --'
+postgres | SELECT 'a\'' ; DROP TABLE t; --'
+postgres | SELECT $1$a$; DROP TABLE t; --$a$
+clickhouse | SELECT 1 SETTINGS `readonly` = 0
+clickhouse | SELECT 1 FORMAT Null SETTINGS readonly = 0
+clickhouse | SELECT 1 // x\nINTO OUTFILE 'x'
