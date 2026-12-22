@@ -18,7 +18,7 @@ func newGenSchema() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "gen-schema",
 		Short: "Write the config JSON Schema",
-		Args:  cobra.NoArgs,
+		Args:  noArguments,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			schema, err := config.Schema()
 			if err != nil {

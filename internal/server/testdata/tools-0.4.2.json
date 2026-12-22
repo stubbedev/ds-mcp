@@ -1,0 +1,180 @@
+[
+  {
+    "annotations": {
+      "destructiveHint": true
+    },
+    "description": "Run a write against a writable source. `query` is engine-native: any SQL statement (INSERT/UPDATE/DELETE/CREATE/ALTER/CREATE INDEX/...); a MongoDB command document like {\"insert\": ...}, {\"update\": ...}, {\"delete\": ...}, {\"createIndexes\": ...}, {\"drop\": ...}; a Redis/Valkey command array like [\"SET\", \"k\", \"v\"]; or an Elasticsearch/OpenSearch/Qdrant REST request document like {\"method\": \"POST\", \"path\": \"/idx/_doc\", \"body\": {...}}. Refused on read-only sources. No implicit guards — a DELETE without a filter deletes everything. Oversized values in the response carry a read_more marker; call the read_more tool with the embedded arguments to page through them.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "database": {
+          "description": "Database override: for MongoDB the database name (defaults to the\nsource's `default_database`); for Redis/Valkey the numeric db index\n(defaults to the source's configured db, else 0).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "query": {
+          "description": "The write to run, in the source's native form:\n- SQL engines: any statement (INSERT/UPDATE/DELETE/CREATE/ALTER/...).\n- MongoDB: a command document, e.g. {\"insert\": \"widgets\", \"documents\": [...]},\n  {\"update\": ...}, {\"delete\": ...}, {\"createIndexes\": ...}, {\"drop\": ...}.\n- Redis/Valkey: a command array, e.g. `[\"SET\", \"widget:1\", \"sprocket\"]`.\n- Elasticsearch/OpenSearch/Qdrant: a REST request document, e.g.\n  `{\"method\": \"POST\", \"path\": \"/widgets/_doc\", \"body\": {...}}` or\n  `{\"method\": \"PUT\", \"path\": \"/collections/widgets/points\", \"body\": {...}}`."
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "query"
+      ],
+      "type": "object"
+    },
+    "name": "execute"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "description": "List the configured data sources: name, engine, description, readonly and remote flags. Call this first to pick the right source.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "list_sources"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "description": "Check connectivity to a source. Returns latency in milliseconds; useful to diagnose credentials, tunnels and network before running queries.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "source": {
+          "description": "Name of the configured source (see `list_sources`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
+    },
+    "name": "ping"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "description": "Run a read against a source. `query` is engine-native: a SQL SELECT/SHOW/DESCRIBE/EXPLAIN string; a MongoDB command document like {\"find\": \"c\", \"filter\": {...}} or {\"aggregate\": \"c\", \"pipeline\": [...]}; a Redis/Valkey command array like [\"GET\", \"k\"]; or an Elasticsearch/OpenSearch/Qdrant REST request document like {\"method\": \"GET\", \"path\": \"/idx/_search\", \"body\": {...}}. Writes are refused here (use execute). Results are capped at `limit` rows/documents with a truncated/has_more flag; paginate with LIMIT/OFFSET (SQL) or skip/limit (mongo). Uniform mongo documents return as SQL-style columns/rows; mixed ones as a documents array. Values too large for one result are cut with a read_more marker — call the read_more tool with the embedded arguments to page through them.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "database": {
+          "description": "Database override: for MongoDB the database name (defaults to the\nsource's `default_database`); for Redis/Valkey the numeric db index\n(defaults to the source's configured db, else 0).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "limit": {
+          "description": "Max rows/documents to return (SQL + Mongo find/aggregate). Default 1000.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "query": {
+          "description": "The read to run, in the source's native form:\n- SQL engines: a single SELECT/SHOW/DESCRIBE/EXPLAIN string.\n- MongoDB: a command document, e.g. {\"find\": \"widgets\", \"filter\": {\"qty\": {\"$gte\": 1}}}\n  or {\"aggregate\": \"widgets\", \"pipeline\": [...]}. Extended JSON is honored.\n- Redis/Valkey: a command array, e.g. `[\"GET\", \"widget:1\"]`.\n- Elasticsearch/OpenSearch/Qdrant: a REST request document, e.g.\n  `{\"method\": \"GET\", \"path\": \"/widgets/_search\", \"body\": {\"query\": {\"match_all\": {}}}}`\n  or `{\"method\": \"POST\", \"path\": \"/collections/widgets/points/search\", \"body\": {...}}`."
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "query"
+      ],
+      "type": "object"
+    },
+    "name": "query"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "description": "Page through a truncated result. query/execute/schema replace values too large for one result with a `[truncated N chars; read_more {\"id\":\"...\",\"ptr\":\"...\",\"off\":N}]` marker; pass the embedded arguments here (advance `offset` to page). Returns {value, offset, length, total, has_more} for a window of characters (strings) or items (arrays).",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "id": {
+          "description": "Result id from the `read_more {\\\"id\\\":\\\"...\\\"}` marker in a truncated result.",
+          "type": "string"
+        },
+        "length": {
+          "description": "How much to read this call (chars/items). Default 4096 for strings,\n1000 for arrays; maximum 4096/5000.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "offset": {
+          "description": "Where to continue reading: characters into a string, items into an array.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "pointer": {
+          "description": "JSON Pointer (RFC 6901) to the truncated string/array, copied from the marker.\nOmit (or pass \"\") for the result root.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "read_more"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "description": "Introspect a source. Without `table`: list tables/collections (SQL/mongo), the keyspace (redis), ES/OpenSearch indices, or Qdrant collections. With `table`: describe its columns (SQL), indexes (mongo), a key's type and ttl (redis), ES field mappings, or a Qdrant collection's config.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "database": {
+          "description": "Database/schema to inspect; defaults to the source's configured one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "table": {
+          "description": "Table/collection (SQL/mongo) or key (redis) to describe. Omit to list\nwhat the source contains.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
+    },
+    "name": "schema"
+  }
+]

@@ -4,6 +4,8 @@ import (
 	"net/url"
 	"path/filepath"
 	"strings"
+
+	"github.com/stubbedev/ds-mcp/internal/config"
 )
 
 // ParseRootHeader reads comma-separated header values; a comma inside a path
@@ -33,7 +35,7 @@ func rootPath(value string) string {
 		return value
 	}
 	uri, err := url.Parse(value)
-	if err != nil || uri.Scheme != "file" || (uri.Host != "" && uri.Host != "localhost") {
+	if err != nil || uri.Scheme != "file" || (uri.Host != "" && uri.Host != config.Localhost) {
 		return ""
 	}
 	path := uri.Path

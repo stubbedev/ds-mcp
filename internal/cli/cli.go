@@ -4,6 +4,7 @@ package cli
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -15,20 +16,45 @@ import (
 	"github.com/stubbedev/ds-mcp/internal/config"
 )
 
+const (
+	exitOK = iota
+	exitFailure
+	exitUsage
+)
+
 func Main(manifest []byte) int {
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
+	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	version, err := versionFrom(manifest)
 	if err != nil {
-		slog.Error(err.Error())
-		return 1
+		log.Error(err.Error())
+		return exitFailure
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := newRoot(version).ExecuteContext(ctx); err != nil {
-		slog.Error(err.Error())
-		return 1
+	// A second signal kills the process instead of waiting for running calls.
+	context.AfterFunc(ctx, stop)
+	err = newRoot(version, log).ExecuteContext(ctx)
+	if err != nil {
+		log.Error(err.Error())
 	}
-	return 0
+	return exitCode(err)
+}
+
+const versionFlag = "version"
+
+var errNoCommand = errors.New("a command is required")
+
+// usageError is a command line that cannot be run.
+type usageError struct{ error }
+
+func exitCode(err error) int {
+	if err == nil {
+		return exitOK
+	}
+	if _, isUsage := errors.AsType[usageError](err); isUsage {
+		return exitUsage
+	}
+	return exitFailure
 }
 
 func versionFrom(manifest []byte) (string, error) {
@@ -41,15 +67,35 @@ func versionFrom(manifest []byte) (string, error) {
 	return pkg.Version, nil
 }
 
-func newRoot(version string) *cobra.Command {
+func newRoot(version string, log *slog.Logger) *cobra.Command {
 	root := &cobra.Command{
 		Use:           config.AppName,
 		Short:         "DataStore MCP: multi-engine data-source MCP server",
 		Version:       version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
+		Args: func(cmd *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				return usageError{fmt.Errorf("unknown command %q; see %s --help", args[0], cmd.Name())}
+			}
+			return nil
+		},
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			cmd.SetOut(cmd.ErrOrStderr())
+			return usageError{errors.Join(errNoCommand, cmd.Help())}
+		},
 	}
+	root.CompletionOptions.DisableDefaultCmd = true
+	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError{err} })
+	root.Flags().BoolP(versionFlag, "V", false, "print the version")
 	root.SetVersionTemplate("{{.Name}} {{.Version}}\n")
-	root.AddCommand(newGenSchema())
+	root.AddCommand(newServe(version, log), newGenSchema())
 	return root
+}
+
+func noArguments(cmd *cobra.Command, args []string) error {
+	if err := cobra.NoArgs(cmd, args); err != nil {
+		return usageError{err}
+	}
+	return nil
 }

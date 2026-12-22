@@ -27,6 +27,8 @@ var homonyms = map[string]string{
 	"CONFIG":      "a DS_MCP_* variable and a Redis command",
 	"count":       "a MongoDB command and a member of the documents result",
 	"docker":      "the docker command and a config field",
+	"ping":        "an MCP tool and a MongoDB command",
+	"private":     "an MCP cache scope and an SQLite option",
 	"port":        "a docker subcommand and a config field",
 	"collection":  "a MongoDB command field and the schema member of Qdrant",
 	"collections": "the schema member of MongoDB and a Qdrant path segment",

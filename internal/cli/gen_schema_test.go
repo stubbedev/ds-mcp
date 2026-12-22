@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -17,7 +18,7 @@ func TestGenSchemaReplacesTheOutputFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	var stderr bytes.Buffer
-	root := newRoot("1.2.3")
+	root := newRoot("1.2.3", slog.New(slog.DiscardHandler))
 	root.SetErr(&stderr)
 	root.SetArgs([]string{"gen-schema", "-o", path})
 	if err := root.Execute(); err != nil {
@@ -44,7 +45,7 @@ func TestGenSchemaReplacesTheOutputFile(t *testing.T) {
 
 func TestGenSchemaReportsAnUnwritableOutput(t *testing.T) {
 	t.Parallel()
-	root := newRoot("1.2.3")
+	root := newRoot("1.2.3", slog.New(slog.DiscardHandler))
 	root.SetArgs([]string{"gen-schema", "--output", filepath.Join(t.TempDir(), "missing", "schema.json")})
 	if err := root.Execute(); err == nil {
 		t.Error("wrote into a missing directory")

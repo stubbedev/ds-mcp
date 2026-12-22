@@ -6,7 +6,7 @@
 /http/path
 /http/stateless
 /query_timeout_seconds
-/sources
+/sources required
 /sources/*/api_key
 /sources/*/connect_timeout_seconds
 /sources/*/database
@@ -51,4 +51,5 @@
 /sources/*/ssh/port
 /sources/*/ssh/use_agent
 /sources/*/ssh/user required
+/sources/*/uri
 /sources/*/user

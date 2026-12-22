@@ -13,6 +13,7 @@ import (
 const (
 	WorkspaceFileName = ".ds-mcp.json"
 	DefaultHost       = "127.0.0.1"
+	Localhost         = "localhost"
 )
 
 const (

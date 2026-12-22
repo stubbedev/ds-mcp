@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"log/slog"
 	"testing"
 )
 
@@ -13,7 +14,7 @@ func TestVersionComesFromTheManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	root := newRoot(version)
+	root := newRoot(version, slog.New(slog.DiscardHandler))
 	root.SetOut(&out)
 	root.SetArgs([]string{"--version"})
 	if err := root.Execute(); err != nil {
