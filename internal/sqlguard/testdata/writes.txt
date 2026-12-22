@@ -271,3 +271,7 @@ postgres | SELECT $1$a$; DROP TABLE t; --$a$
 clickhouse | SELECT 1 SETTINGS `readonly` = 0
 clickhouse | SELECT 1 FORMAT Null SETTINGS readonly = 0
 clickhouse | SELECT 1 // x\nINTO OUTFILE 'x'
+postgres | SELECT query_to_xml('delete from t returning 1', true, true, '')
+postgres | SELECT pg_catalog."query_to_xml_and_xmlschema"('delete from t returning 1', true, true, '')
+postgres | SELECT * FROM ts_stat('delete from t returning v')
+postgres | SELECT * FROM crosstab('delete from t returning a, b, c') AS ct(a int, b int)

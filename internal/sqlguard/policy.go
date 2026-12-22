@@ -81,7 +81,7 @@ func (g grammar) refuseToken(c cursor) error {
 		return nil
 	}
 	if c.isCall() && g.escapingCalls.has(upperName(t)) {
-		return fmt.Errorf("%s reaches past the read-only session", t.text)
+		return fmt.Errorf("%s gets around the read-only check", t.text)
 	}
 	if t.kind == quotedName {
 		return nil

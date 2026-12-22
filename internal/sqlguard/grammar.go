@@ -91,13 +91,16 @@ var grammars = map[config.Engine]grammar{
 	config.MySQL:   mysqlGrammar(keywords.DialectMySQL),
 	config.MariaDB: mysqlGrammar(keywords.DialectMariaDB),
 	config.Postgres: {
-		dialect:        keywords.DialectPostgreSQL,
-		lexicon:        postgresLexicon(standardString),
-		alternates:     []lexicon{postgresLexicon(backslashString)},
-		nameQuote:      doubleQuote,
-		joinsLiterals:  true,
-		openings:       setOf(kwSelect, kwWith, kwValues, kwTable, kwShow, kwExplain),
-		escapingCalls:  setOf(kwSetConfig, kwLoExport, kwDblink, kwDblinkExec, kwDblinkOpen, kwDblinkSendQuery),
+		dialect:       keywords.DialectPostgreSQL,
+		lexicon:       postgresLexicon(standardString),
+		alternates:    []lexicon{postgresLexicon(backslashString)},
+		nameQuote:     doubleQuote,
+		joinsLiterals: true,
+		openings:      setOf(kwSelect, kwWith, kwValues, kwTable, kwShow, kwExplain),
+		escapingCalls: setOf(
+			kwSetConfig, kwLoExport, kwDblink, kwDblinkExec, kwDblinkOpen, kwDblinkSendQuery,
+			kwCrosstab, kwQueryToXml, kwQueryToXmlschema, kwQueryToXmlAndXmlschema, kwTsStat,
+		),
 		tableStatement: true,
 	},
 	config.SQLite: {

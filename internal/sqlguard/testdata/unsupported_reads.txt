@@ -13,3 +13,4 @@ clickhouse | SELECT * FROM a PASTE JOIN b
 clickhouse | SELECT {'a': 1}
 clickhouse | DESCRIBE (SELECT 1)
 clickhouse | DESCRIBE TABLE url('http://x/y.csv')
+postgres | SELECT * FROM crosstab('select 1') AS ct(a int, b int)

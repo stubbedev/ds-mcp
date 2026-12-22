@@ -529,7 +529,6 @@ postgres | SELECT * FROM users WHERE id = '6ec0bd7f-11c0-43da-975e-2a8ad9ebae0b'
 postgres | SELECT * FROM t WHERE r && tsrange('2024-01-01', '2024-02-01', '[)')
 postgres | SELECT t.* FROM (VALUES (1, 'a'::text), (2, 'b')) t(id, name) JOIN u ON u.id = t.id
 postgres | SELECT x.* FROM users u, LATERAL (SELECT u.id * 2 AS d) x
-postgres | SELECT * FROM crosstab('select 1') AS ct(a int, b int)
 postgres | SELECT width_bucket(x, 0, 100, 10) AS b, count(*) FROM t GROUP BY b
 postgres | SELECT DISTINCT a, b FROM t WHERE a IS TRUE OR b IS NOT UNKNOWN
 postgres | SELECT age(now(), created_at), to_char(created_at, 'YYYY-MM-DD HH24:MI') FROM users
