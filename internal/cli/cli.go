@@ -68,10 +68,10 @@ func versionFrom(manifest []byte) (string, error) {
 }
 
 func newRoot(version string, log *slog.Logger) *cobra.Command {
+	var showVersion bool
 	root := &cobra.Command{
 		Use:           config.AppName,
 		Short:         "DataStore MCP: multi-engine data-source MCP server",
-		Version:       version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args: func(cmd *cobra.Command, args []string) error {
@@ -81,14 +81,18 @@ func newRoot(version string, log *slog.Logger) *cobra.Command {
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if showVersion {
+				_, err := fmt.Fprintln(cmd.OutOrStdout(), config.AppName, version)
+				return err
+			}
 			cmd.SetOut(cmd.ErrOrStderr())
 			return usageError{errors.Join(errNoCommand, cmd.Help())}
 		},
 	}
 	root.CompletionOptions.DisableDefaultCmd = true
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError{err} })
-	root.Flags().BoolP(versionFlag, "V", false, "print the version")
-	root.SetVersionTemplate("{{.Name}} {{.Version}}\n")
+	// Not cobra's own version support: SetVersionTemplate links text/template, and with it every method of every dependency.
+	root.Flags().BoolVarP(&showVersion, versionFlag, "V", false, "print the version")
 	root.AddCommand(newServe(version, log), newGenSchema())
 	return root
 }

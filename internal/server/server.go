@@ -4,6 +4,8 @@ package server
 import (
 	"context"
 	"log/slog"
+	"runtime/debug"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -22,6 +24,7 @@ const instructions = "DataStore MCP exposes named database sources across SQL, d
 
 const (
 	maxMessageBytes = 16 << 20
+	quietPeriod     = time.Second
 
 	okay = "ok"
 )
@@ -30,6 +33,7 @@ type Server struct {
 	resolver       *registry.Resolver
 	implementation *mcp.Implementation
 	log            *slog.Logger
+	freeMemory     *time.Timer
 }
 
 func New(resolver *registry.Resolver, version string, log *slog.Logger) *Server {
@@ -37,6 +41,7 @@ func New(resolver *registry.Resolver, version string, log *slog.Logger) *Server 
 		resolver:       resolver,
 		implementation: &mcp.Implementation{Name: config.AppName, Version: version},
 		log:            log,
+		freeMemory:     stoppedTimer(debug.FreeOSMemory),
 	}
 }
 
@@ -46,15 +51,18 @@ type client struct {
 	results  *result.Store
 	roots    rootsSource
 	workdirs []string
+	// freeMemory returns the heap that the last calls grew once no more follow.
+	freeMemory *time.Timer
 }
 
 func (s *Server) newSession(workdirs []string, middleware ...mcp.Middleware) *mcp.Server {
 	roots := &sessionRoots{log: s.log}
 	return s.serve(&client{
-		resolver: s.resolver,
-		results:  result.NewStore(),
-		roots:    roots,
-		workdirs: workdirs,
+		resolver:   s.resolver,
+		results:    result.NewStore(),
+		roots:      roots,
+		workdirs:   workdirs,
+		freeMemory: s.freeMemory,
 	}, roots.invalidate, middleware...)
 }
 
@@ -62,9 +70,10 @@ func (s *Server) newSession(workdirs []string, middleware ...mcp.Middleware) *mc
 // result store and only its random ids keep the results of clients apart.
 func (s *Server) newStateless(middleware ...mcp.Middleware) *mcp.Server {
 	return s.serve(&client{
-		resolver: s.resolver,
-		results:  result.NewStore(),
-		roots:    noRoots{},
+		resolver:   s.resolver,
+		results:    result.NewStore(),
+		roots:      noRoots{},
+		freeMemory: s.freeMemory,
 	}, func() {}, middleware...)
 }
 
@@ -100,4 +109,10 @@ func (h problemsOnly) WithAttrs(attrs []slog.Attr) slog.Handler {
 
 func (h problemsOnly) WithGroup(name string) slog.Handler {
 	return problemsOnly{h.Handler.WithGroup(name)}
+}
+
+func stoppedTimer(fire func()) *time.Timer {
+	timer := time.AfterFunc(quietPeriod, fire)
+	timer.Stop()
+	return timer
 }

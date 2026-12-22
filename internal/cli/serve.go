@@ -73,12 +73,13 @@ func (o serveOptions) serve(cmd *cobra.Command, version string, log *slog.Logger
 	if err != nil {
 		return err
 	}
-	resolver := registry.NewResolver(global, loader, engines.Factory(log), log)
+	resolver := registry.NewResolver(global, loader, collectSooner(engines.Factory(log)), log)
 	defer func() { err = errors.Join(err, resolver.Close()) }()
 	mcpServer := server.New(resolver, version, log)
 	if o.transport == transportHTTP {
 		return mcpServer.ServeHTTP(cmd.Context(), o.http(global))
 	}
+	limitProcessors()
 	return serveStdio(cmd.Context(), mcpServer, server.Streams{In: cmd.InOrStdin(), Out: cmd.OutOrStdout()})
 }
 

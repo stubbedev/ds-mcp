@@ -53,6 +53,7 @@ func (c *client) run(ctx context.Context, from caller, op operation) (string, er
 		return "", rejection{jsonrpc.CodeInvalidRequest, err}
 	}
 	defer lease.Release()
+	defer c.freeMemory.Reset(quietPeriod)
 	entry, err := lease.Registry.Get(op.source)
 	if err != nil {
 		return "", rejection{jsonrpc.CodeInvalidParams, err}
