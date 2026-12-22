@@ -39,6 +39,14 @@ test-integration:
 test-parity pattern=".": build
     DS_MCP_PARITY_BINARY="$PWD/bin/ds-mcp" go test -tags parity -count=1 -run '{{pattern}}' ./test/parity
 
+# Hold a build of this tree to its memory, start time and syscall budget; linux/amd64 only.
+test-perf: build
+    DS_MCP_PERF_BINARY="$PWD/bin/ds-mcp" go test -tags perf -count=1 -v ./test/perf
+
+# Report what each direct dependency adds to the binary and its memory.
+dependency-report:
+    go run ./test/perf/dependencies
+
 # Test the npm and Composer launchers.
 test-launchers:
     node --test scripts/download.test.mjs

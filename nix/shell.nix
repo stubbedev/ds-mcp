@@ -1,5 +1,6 @@
 {
   perSystem = {
+    lib,
     pkgs,
     self',
     ...
@@ -7,7 +8,7 @@
     devShells.default = pkgs.mkShell {
       inputsFrom = [self'.packages.default];
 
-      packages = with pkgs; [
+      packages = lib.optionals pkgs.stdenv.isLinux [pkgs.strace] ++ (with pkgs; [
         gopls
         golangci-lint
         delve
@@ -20,7 +21,7 @@
         php
         actionlint
         shellcheck
-      ];
+      ]);
 
       env = {
         CGO_ENABLED = 0;

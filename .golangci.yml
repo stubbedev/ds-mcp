@@ -5,6 +5,7 @@ run:
   build-tags:
     - parity
     - integration
+    - perf
 
 linters:
   default: standard
