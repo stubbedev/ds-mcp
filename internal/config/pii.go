@@ -94,6 +94,8 @@ func (r PIIRules) resolved() *PIIRules {
 var DefaultPIIColumns = []string{
 	"*password*",
 	"*passwd*",
+	"*requirepass*",
+	"*masterauth*",
 	"*secret*",
 	"*token*",
 	"*api_key*",
