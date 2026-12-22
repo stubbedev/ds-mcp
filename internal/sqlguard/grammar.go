@@ -31,6 +31,7 @@ type grammar struct {
 	refusedWords   keywordSet
 	escapingCalls  keywordSet
 	tableStatement bool
+	clientCopy     bool
 }
 
 const commonSymbols = openParen + closeParen + comma + dot + statementEnd + "+-*/%<>=!|&^~:?"
@@ -102,6 +103,7 @@ var grammars = map[config.Engine]grammar{
 			kwCrosstab, kwQueryToXml, kwQueryToXmlschema, kwQueryToXmlAndXmlschema, kwTsStat,
 		),
 		tableStatement: true,
+		clientCopy:     true,
 	},
 	config.SQLite: {
 		dialect: keywords.DialectSQLite,

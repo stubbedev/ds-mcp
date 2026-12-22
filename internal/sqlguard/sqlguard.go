@@ -15,9 +15,11 @@ import (
 )
 
 type Report struct {
-	readOnly bool
-	refusal  error
-	tables   []string
+	readOnly   bool
+	refusal    error
+	tables     []string
+	tokens     []token
+	clientCopy bool
 }
 
 var (
@@ -57,7 +59,7 @@ func Inspect(engine config.Engine, sql string) Report {
 	if refusal == nil {
 		refusal = unread
 	}
-	return Report{readOnly: refusal == nil, refusal: refusal, tables: tables}
+	return Report{readOnly: refusal == nil, refusal: refusal, tables: tables, tokens: tokens, clientCopy: g.clientCopy}
 }
 
 func (g grammar) inspectTree(source rendering) ([]string, error) {

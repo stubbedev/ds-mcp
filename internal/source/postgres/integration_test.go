@@ -270,6 +270,10 @@ func testExecute(t *testing.T, db sqltest.Client) {
 	}
 	_, err := db.Execute(t.Context(), "DELETE FROM written; DELETE FROM written")
 	sqltest.WantError(t, err, "multiple commands")
+	for _, sql := range []string{"COPY written FROM STDIN", "COPY written TO STDOUT"} {
+		_, err = db.Execute(t.Context(), sql)
+		sqltest.WantError(t, err, "client connection")
+	}
 }
 
 func testReadOnly(t *testing.T, server *sqltest.Server, db sqltest.Client) {

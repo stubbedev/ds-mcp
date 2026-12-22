@@ -29,10 +29,13 @@ func ParseRead(engine config.Engine, query jsontext.Value, out *result.Encoder) 
 	return text, nil
 }
 
-// Parse returns the text of any statement.
+// Parse returns the text of any statement that can run in one tool call.
 func Parse(engine config.Engine, query jsontext.Value, out *result.Encoder) (string, error) {
 	text, report, err := inspect(engine, query)
 	if err != nil {
+		return "", err
+	}
+	if err := report.Runnable(); err != nil {
 		return "", err
 	}
 	out.SetTables(report.Tables()...)
