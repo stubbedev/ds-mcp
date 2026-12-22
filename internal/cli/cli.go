@@ -48,5 +48,6 @@ func newRoot(version string) *cobra.Command {
 		SilenceErrors: true,
 	}
 	root.SetVersionTemplate("{{.Name}} {{.Version}}\n")
+	root.AddCommand(newGenSchema())
 	return root
 }

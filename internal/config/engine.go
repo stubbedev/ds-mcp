@@ -1,5 +1,12 @@
 package config
 
+import (
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+)
+
 type Engine string
 
 const (
@@ -33,3 +40,26 @@ var defaultPorts = map[Engine]uint16{
 }
 
 func (e Engine) DefaultPort() uint16 { return defaultPorts[e] }
+
+func engines() []Engine { return slices.Sorted(maps.Keys(defaultPorts)) }
+
+func (e *Engine) UnmarshalText(text []byte) error {
+	return parseName(e, text, engines(), "engine")
+}
+
+func (e Engine) usesAPIKey() bool {
+	return e == Elasticsearch || e == OpenSearch || e == Qdrant
+}
+
+func parseName[T ~string](target *T, text []byte, known []T, kind string) error {
+	name := T(text)
+	if !slices.Contains(known, name) {
+		names := make([]string, len(known))
+		for i, k := range known {
+			names[i] = string(k)
+		}
+		return fmt.Errorf("unknown %s %q; known: %s", kind, text, strings.Join(names, ", "))
+	}
+	*target = name
+	return nil
+}

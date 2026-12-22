@@ -1,364 +1,292 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Config",
-  "type": "object",
-  "properties": {
-    "$schema": {
-      "description": "JSON Schema reference; ignored at runtime.",
-      "type": [
-        "string",
-        "null"
-      ],
-      "default": null
-    },
-    "http": {
-      "description": "HTTP transport settings; only used with `--transport http`.",
-      "$ref": "#/$defs/HttpConfig"
-    },
-    "query_timeout_seconds": {
-      "description": "Per-query timeout in seconds. Default 30.",
-      "type": [
-        "integer",
-        "null"
-      ],
-      "format": "uint64",
-      "minimum": 0
-    },
-    "sources": {
-      "description": "Named data sources. The map key is the `source` argument MCP clients\npass on every tool call.",
-      "type": "object",
-      "additionalProperties": {
-        "$ref": "#/$defs/SourceConfig"
-      }
-    }
-  },
-  "additionalProperties": false,
   "$defs": {
-    "HttpConfig": {
+    "Detector": {
+      "type": "string",
+      "enum": [
+        "email",
+        "credit_card",
+        "iban",
+        "ssn",
+        "phone",
+        "jwt",
+        "private_key",
+        "aws_key"
+      ]
+    },
+    "Docker": {
+      "properties": {
+        "container": {
+          "type": "string",
+          "description": "Container name or id."
+        },
+        "port": {
+          "type": "integer",
+          "maximum": 65535,
+          "minimum": 0,
+          "description": "Port inside the container; defaults to the engine's default port."
+        }
+      },
+      "additionalProperties": false,
       "type": "object",
+      "required": [
+        "container"
+      ]
+    },
+    "Engine": {
+      "type": "string",
+      "enum": [
+        "clickhouse",
+        "elasticsearch",
+        "mariadb",
+        "mongodb",
+        "mssql",
+        "mysql",
+        "opensearch",
+        "postgres",
+        "qdrant",
+        "redis",
+        "sqlite",
+        "valkey"
+      ]
+    },
+    "HTTP": {
       "properties": {
         "addr": {
-          "description": "Listen address. Default 127.0.0.1:7100.",
           "type": "string",
+          "description": "Listen address. Default 127.0.0.1:7100.",
           "default": "127.0.0.1:7100"
         },
         "path": {
-          "description": "Path the MCP endpoint is mounted at. Default /mcp.",
           "type": "string",
+          "description": "Path the MCP endpoint is mounted at. Default /mcp.",
           "default": "/mcp"
         },
         "stateless": {
-          "description": "Run without server-side sessions (no server->client requests, so\nper-workspace roots configs do not work in this mode).",
           "type": "boolean",
-          "default": false
+          "description": "Run without server-side sessions (no server->client requests, so per-workspace roots configs do not work in this mode)."
         },
         "json_response": {
-          "description": "Return plain JSON responses instead of SSE streams (stateless only).",
           "type": "boolean",
-          "default": false
+          "description": "Return plain JSON responses instead of SSE streams (stateless only)."
         },
         "allowed_origins": {
-          "description": "Extra Origin/Host values to accept besides localhost. `[\"*\"]` disables\nthe check entirely (put a trusted proxy in front).",
-          "type": "array",
           "items": {
             "type": "string"
           },
-          "default": []
-        }
-      },
-      "additionalProperties": false
-    },
-    "SourceConfig": {
-      "type": "object",
-      "properties": {
-        "engine": {
-          "description": "Database engine.",
-          "$ref": "#/$defs/EngineKind"
-        },
-        "description": {
-          "description": "Free-text description surfaced via `list_sources` so a model can pick\nthe right source unaided.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "readonly": {
-          "description": "Refuse all write tools on this source.",
-          "type": "boolean",
-          "default": false
-        },
-        "pii": {
-          "description": "Redact sensitive column/field values on the way out. `true` turns on\nthe default pattern set; the object form overrides patterns and mode.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Pii"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "dsn": {
-          "description": "Full connection string (engine-native format). Mutually exclusive\nwith host/port/user/password/database. `uri` is accepted as an alias.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "host": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "port": {
-          "type": [
-            "integer",
-            "null"
-          ],
-          "format": "uint16",
-          "minimum": 0,
-          "maximum": 65535
-        },
-        "user": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "password": {
-          "description": "Password. Supports `${ENV_VAR}` expansion.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "api_key": {
-          "description": "API key auth (elasticsearch/opensearch/qdrant). Supports `${ENV_VAR}`\nexpansion.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "database": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "path": {
-          "description": "Database file path (sqlite only). Supports `~` expansion.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "default_database": {
-          "description": "Default database for document tools (mongodb only).",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "connect_timeout_seconds": {
-          "description": "Connect timeout in seconds. Default 10.",
-          "type": [
-            "integer",
-            "null"
-          ],
-          "format": "uint64",
-          "minimum": 0
-        },
-        "ssh": {
-          "description": "SSH tunnel: the database is dialed through this host.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/SshConfig"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "docker": {
-          "description": "Docker container the database runs in: the published port (or the\ncontainer IP) is dialed instead of host/port.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/DockerConfig"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "array",
+          "description": "Extra Origin/Host values to accept besides localhost. `[\"*\"]` disables the check entirely (put a trusted proxy in front)."
         }
       },
       "additionalProperties": false,
-      "required": [
-        "engine"
-      ]
+      "type": "object"
     },
-    "EngineKind": {
+    "PIIMode": {
       "type": "string",
       "enum": [
-        "mysql",
-        "mariadb",
-        "postgres",
-        "sqlite",
-        "mssql",
-        "clickhouse",
-        "redis",
-        "valkey",
-        "mongodb",
-        "elasticsearch",
-        "opensearch",
-        "qdrant"
+        "redact",
+        "hash",
+        "drop"
       ]
     },
-    "Pii": {
-      "description": "Outbound redaction of sensitive values. `\"pii\": true` is the short form:\nthe default column patterns below plus every value detector, in `redact`\nmode. The object form overrides any part of that. Absent (or `false`)\nleaves results untouched.",
-      "anyOf": [
-        {
-          "description": "`true` = default patterns + all value detectors + redact; `false` = off.",
-          "type": "boolean"
-        },
-        {
-          "$ref": "#/$defs/PiiRules"
-        }
-      ]
-    },
-    "PiiRules": {
-      "type": "object",
+    "PIIRules": {
       "properties": {
         "columns": {
-          "description": "Case-insensitive globs (`*` = any run) matched against the returned\ncolumn/field name, optionally qualified `table.column`. Omitted = the\ndefault set.",
-          "type": [
-            "array",
-            "null"
-          ],
           "items": {
             "type": "string"
-          }
+          },
+          "type": "array",
+          "description": "Case-insensitive globs (`*` = any run) matched against the returned column/field name, optionally qualified `table.column`. Omitted = the default set."
         },
         "values": {
-          "description": "Value detectors to run over string values, catching what an innocent\ncolumn name hides: `email`, `credit_card`, `iban`, `ssn`, `phone`,\n`jwt`, `private_key`, `aws_key`. Omitted = all of them; `[]` = column\nnames only. An unknown name is a config error.",
-          "type": [
-            "array",
-            "null"
-          ],
           "items": {
-            "type": "string"
-          }
+            "$ref": "#/$defs/Detector"
+          },
+          "type": "array",
+          "description": "Value detectors to run over string values, catching what an innocent column name hides. Omitted = all of them; `[]` = column names only."
         },
         "mode": {
-          "description": "What happens to a matching value. Default `redact`.",
-          "$ref": "#/$defs/PiiMode"
+          "$ref": "#/$defs/PIIMode",
+          "description": "What happens to a matching value: `redact` replaces it with `\"[redacted]\"`; `hash` with a stable `sha256:<prefix>`, so equal values still group and join; `drop` removes the column/field from the result."
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "type": "object"
     },
-    "PiiMode": {
-      "oneOf": [
-        {
-          "description": "Value becomes `\"[redacted]\"`.",
-          "type": "string",
-          "const": "redact"
-        },
-        {
-          "description": "Value becomes a stable `sha256:<prefix>`, so equal values still group\nand join.",
-          "type": "string",
-          "const": "hash"
-        },
-        {
-          "description": "Column/field is removed from the result entirely.",
-          "type": "string",
-          "const": "drop"
-        }
-      ]
-    },
-    "SshConfig": {
-      "type": "object",
+    "SSH": {
       "properties": {
         "host": {
-          "type": "string"
+          "type": "string",
+          "description": "SSH server host name or address."
         },
         "port": {
-          "description": "Default 22.",
           "type": "integer",
-          "format": "uint16",
-          "minimum": 0,
           "maximum": 65535,
+          "minimum": 0,
+          "description": "SSH server port. Default 22.",
           "default": 22
         },
         "user": {
-          "type": "string"
+          "type": "string",
+          "description": "User name to log in as."
         },
         "password": {
-          "description": "Password auth. Supports `${ENV_VAR}` expansion.",
-          "type": [
-            "string",
-            "null"
-          ]
+          "type": "string",
+          "description": "Password auth. Supports `${ENV_VAR}` expansion."
         },
         "identity_file": {
-          "description": "Private key file. Supports `~` expansion.",
-          "type": [
-            "string",
-            "null"
-          ]
+          "type": "string",
+          "description": "Private key file. Supports `~` expansion."
         },
         "passphrase": {
-          "description": "Passphrase for the private key. Supports `${ENV_VAR}` expansion.",
-          "type": [
-            "string",
-            "null"
-          ]
+          "type": "string",
+          "description": "Passphrase for the private key. Supports `${ENV_VAR}` expansion."
         },
         "use_agent": {
-          "description": "Use the running ssh-agent (`SSH_AUTH_SOCK`). With no `identity_file`,\npassword or `use_agent` configured, the agent and then ~/.ssh default\nkeys are tried automatically.",
           "type": "boolean",
-          "default": false
+          "description": "Use the running ssh-agent (`SSH_AUTH_SOCK`). With no `identity_file`, password or `use_agent` configured, the agent and then ~/.ssh default keys are tried automatically."
         },
         "known_hosts_file": {
-          "description": "`known_hosts` file used for host-key verification. Default ~/.`ssh/known_hosts`.",
-          "type": [
-            "string",
-            "null"
-          ]
+          "type": "string",
+          "description": "`known_hosts` file used for host-key verification. Default `~/.ssh/known_hosts`."
         },
         "insecure_ignore_host_key": {
-          "description": "Skip host-key verification. Do not use outside throwaway environments.",
           "type": "boolean",
-          "default": false
+          "description": "Skip host-key verification. Do not use outside throwaway environments."
         }
       },
       "additionalProperties": false,
+      "type": "object",
       "required": [
         "host",
         "user"
       ]
     },
-    "DockerConfig": {
-      "type": "object",
+    "Source": {
+      "not": {
+        "required": [
+          "dsn",
+          "uri"
+        ]
+      },
       "properties": {
-        "container": {
-          "description": "Container name or id.",
-          "type": "string"
+        "engine": {
+          "$ref": "#/$defs/Engine",
+          "description": "Database engine."
+        },
+        "description": {
+          "type": "string",
+          "description": "Free-text description surfaced via `list_sources` so a model can pick the right source unaided."
+        },
+        "readonly": {
+          "type": "boolean",
+          "description": "Refuse all write tools on this source."
+        },
+        "pii": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/PIIRules"
+            }
+          ],
+          "description": "Redact sensitive column/field values on the way out. `true` turns on the default column patterns and every value detector in `redact` mode; the object form overrides any part of that. Absent or `false` leaves results untouched."
+        },
+        "dsn": {
+          "type": "string",
+          "description": "Full connection string (engine-native format). Mutually exclusive with host/port/user/password/database. Supports `${ENV_VAR}` expansion. `uri` is accepted as an alias."
+        },
+        "host": {
+          "type": "string",
+          "description": "Server host name or address. Omitted = localhost."
         },
         "port": {
-          "description": "Port inside the container; defaults to the engine's default port.",
-          "type": [
-            "integer",
-            "null"
-          ],
-          "format": "uint16",
+          "type": "integer",
+          "maximum": 65535,
           "minimum": 0,
-          "maximum": 65535
+          "description": "Server port. Omitted = the engine's default port."
+        },
+        "user": {
+          "type": "string",
+          "description": "User name to authenticate as."
+        },
+        "password": {
+          "type": "string",
+          "description": "Password. Supports `${ENV_VAR}` expansion."
+        },
+        "api_key": {
+          "type": "string",
+          "description": "API key auth (elasticsearch/opensearch/qdrant). Supports `${ENV_VAR}` expansion."
+        },
+        "database": {
+          "type": "string",
+          "description": "Database to connect to."
+        },
+        "path": {
+          "type": "string",
+          "description": "Database file path (sqlite only). Supports `~` expansion."
+        },
+        "default_database": {
+          "type": "string",
+          "description": "Default database for document tools (mongodb only)."
+        },
+        "connect_timeout_seconds": {
+          "type": "integer",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "description": "Connect timeout in seconds. Default 10.",
+          "default": 10
+        },
+        "ssh": {
+          "$ref": "#/$defs/SSH",
+          "description": "SSH tunnel: the database is dialed through this host."
+        },
+        "docker": {
+          "$ref": "#/$defs/Docker",
+          "description": "Docker container the database runs in: the published port (or the container IP) is dialed instead of host/port."
+        },
+        "uri": {
+          "type": "string",
+          "description": "Alias of `dsn`; set only one of them."
         }
       },
       "additionalProperties": false,
+      "type": "object",
       "required": [
-        "container"
+        "engine"
       ]
     }
-  }
+  },
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "JSON Schema reference; ignored at runtime."
+    },
+    "http": {
+      "$ref": "#/$defs/HTTP",
+      "description": "HTTP transport settings; only used with `--transport http`."
+    },
+    "query_timeout_seconds": {
+      "type": "integer",
+      "maximum": 4294967295,
+      "minimum": 0,
+      "description": "Per-query timeout in seconds. Default 30.",
+      "default": 30
+    },
+    "sources": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Source"
+      },
+      "type": "object",
+      "minProperties": 1,
+      "description": "Named data sources. The map key is the `source` argument MCP clients pass on every tool call."
+    }
+  },
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "sources"
+  ],
+  "title": "ds-mcp configuration"
 }
