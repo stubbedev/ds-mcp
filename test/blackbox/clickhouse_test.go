@@ -1,8 +1,9 @@
-//go:build parity
+//go:build blackbox
 
-package parity
+package blackbox
 
 import (
+	"fmt"
 	"testing"
 )
 
@@ -53,8 +54,8 @@ func TestClickHouse(t *testing.T) {
 		reads: []exchange{
 			{name: "nested values", payload: "SELECT [1,2] AS a, map('k', 1) AS m, (1, 'x') AS t, toUInt64(1) AS u", want: tabular(`["a","m","t","u"]`, `[[[1,2],{"k":1},[1,"x"],1]]`, 1, false)},
 			{name: "SHOW TABLES", payload: "SHOW TABLES", want: tabular(`["name"]`, `[["empty_one"],["people"],["types"],["written"]]`, 4, false)},
-			{name: "a trailing comment", payload: "SELECT 1 AS one -- note", want: cell("one", "1"), issue: issueClickHouse},
-			{name: "a semicolon before a space", payload: "SELECT 1 AS one; ", want: cell("one", "1"), issue: issueClickHouse},
+			{name: "a trailing comment", payload: "SELECT 1 AS one -- note", want: cell("one", "1")},
+			{name: "a semicolon before a space", payload: "SELECT 1 AS one; ", want: cell("one", "1")},
 		},
 	}.run(t)
 	runChecks(t, s.refuses("a readonly source refuses a writing setting", toolQuery, onSource(sourceReadonly, "SELECT 1 SETTINGS readonly = 0")))
@@ -65,7 +66,7 @@ func testClickHouseStub(t *testing.T) {
 	server := startStub(t, answering(contentJSON, `{"meta":[{"name":"one","type":"UInt8"}],"data":[[1]],"rows":1}`))
 	s := startConfigured(t, sources(object{sourceWritable: object{"engine": engineClickHouse, "dsn": server.URL}}))
 	for _, sql := range []string{"SELECT 1 AS one -- note", "SELECT 1 AS one; "} {
-		runChecks(t, check{name: "sends " + sql, issue: issueClickHouse, run: func() error {
+		runChecks(t, check{name: "sends " + sql, run: func() error {
 			if err := s.expect(toolQuery, onSource(sourceWritable, sql), cell("one", "1")); err != nil {
 				return err
 			}
@@ -74,7 +75,7 @@ func testClickHouseStub(t *testing.T) {
 				return err
 			}
 			if request.body != sql {
-				return mismatchf("the server received %q, want %q", request.body, sql)
+				return fmt.Errorf("the server received %q, want %q", request.body, sql)
 			}
 			return nil
 		}})

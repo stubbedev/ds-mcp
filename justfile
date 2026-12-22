@@ -36,8 +36,8 @@ test-integration:
     go test -tags integration ./internal/...
 
 # Run the black-box suite on a build of this tree; needs docker. PATTERN selects engines, as in ^TestMySQL$.
-test-parity pattern=".": build
-    DS_MCP_PARITY_BINARY="$PWD/bin/ds-mcp" go test -tags parity -count=1 -run '{{pattern}}' ./test/parity
+test-blackbox pattern=".": build
+    DS_MCP_BLACKBOX_BINARY="$PWD/bin/ds-mcp" go test -tags blackbox -count=1 -run '{{pattern}}' ./test/blackbox
 
 # Hold a build of this tree to its memory, start time and syscall budget; linux/amd64 only.
 test-perf: build

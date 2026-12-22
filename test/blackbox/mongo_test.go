@@ -1,6 +1,6 @@
-//go:build parity
+//go:build blackbox
 
-package parity
+package blackbox
 
 import (
 	"fmt"
@@ -9,8 +9,6 @@ import (
 )
 
 const (
-	issueFirstBatch = 33
-
 	manyDocuments = 300
 )
 
@@ -85,10 +83,10 @@ func TestMongoDB(t *testing.T) {
 	s := e.run(t)
 	runChecks(
 		t,
-		s.returnsRows("find returns every document under the limit", `{"find":"many"}`, 1000, manyDocuments, false).forIssue(issueFirstBatch),
-		s.returnsRows("aggregate returns every document under the limit", `{"aggregate":"many","pipeline":[]}`, 1000, manyDocuments, false).forIssue(issueFirstBatch),
-		s.returnsRows("find stops at the limit", `{"find":"many"}`, 200, 200, true).forIssue(issueFirstBatch),
-		s.returnsRows("find keeps its own limit", `{"find":"many","limit":5}`, 1000, 5, false).forIssue(issueFirstBatch),
+		s.returnsRows("find returns every document under the limit", `{"find":"many"}`, 1000, manyDocuments, false),
+		s.returnsRows("aggregate returns every document under the limit", `{"aggregate":"many","pipeline":[]}`, 1000, manyDocuments, false),
+		s.returnsRows("find stops at the limit", `{"find":"many"}`, 200, 200, true),
+		s.returnsRows("find keeps its own limit", `{"find":"many","limit":5}`, 1000, 5, false),
 		s.returnsRows("find with a limit inside the first batch", `{"find":"many"}`, 50, 50, true),
 		s.refuses("query refuses $out", toolQuery, onSource(sourceWritable, raw(`{"aggregate":"people","pipeline":[{"$out":"copy"}]}`)), toolExecute),
 		s.refuses("query refuses a nested $merge", toolQuery, onSource(sourceWritable, raw(`{"aggregate":"people","pipeline":[{"$unionWith":{"coll":"y","pipeline":[{"$merge":"copy"}]}}]}`)), toolExecute),
@@ -117,7 +115,7 @@ func TestMongoDB(t *testing.T) {
 		t,
 		named.expects("a DSN with a database", toolQuery, onSource("dsn", raw(`{"count":"people"}`)), `{"n":2,"ok":1}`),
 		named.refuses("query without any database", toolQuery, onSource("nowhere", raw(`{"count":"people"}`)), "database"),
-		named.expects("a password that needs escaping", toolQuery, onSource("escaped", raw(`{"count":"people"}`)), `{"n":2,"ok":1}`).forIssue(issueCredentials),
+		named.expects("a password that needs escaping", toolQuery, onSource("escaped", raw(`{"count":"people"}`)), `{"n":2,"ok":1}`),
 	)
 }
 

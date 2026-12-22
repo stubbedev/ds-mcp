@@ -1,6 +1,6 @@
-//go:build parity
+//go:build blackbox
 
-package parity
+package blackbox
 
 import (
 	"fmt"
@@ -30,9 +30,8 @@ func TestMSSQL(t *testing.T) {
 		description: `{"engine":"mssql","table":"people","columns":` +
 			tabular(`["column_name","data_type","is_nullable","column_default"]`,
 				`[["id","int","YES",null],["email","varchar","YES",null],["note","varchar","YES",null]]`, 3, false) + `}`,
-		writeResult:  `{"rows_affected":1}`,
-		textType:     "VARCHAR(100)",
-		columnsIssue: issueEmptyColumns,
+		writeResult: `{"rows_affected":1}`,
+		textType:    "VARCHAR(100)",
 		types: []columnType{
 			{name: "bit", ddl: "BIT", literal: "1", want: "true"},
 			{name: "tinyint", ddl: "TINYINT", literal: "255", want: "255"},
@@ -62,7 +61,7 @@ func TestMSSQL(t *testing.T) {
 			{name: "smalldatetime", ddl: "SMALLDATETIME", literal: "'2026-01-02T03:04:00'", want: `"2026-01-02 03:04:00"`},
 			{name: "datetime2", ddl: "DATETIME2", literal: "'2026-01-02T03:04:05.1234567'", want: `"2026-01-02 03:04:05.123456700"`},
 			{name: "datetime2_whole", ddl: "DATETIME2", literal: "'2026-01-02T03:04:05'", want: `"2026-01-02 03:04:05"`},
-			{name: "datetimeoffset", ddl: "DATETIMEOFFSET", literal: "'2026-01-02T03:04:05+02:00'", want: perImplementation(`"2026-01-01T23:04:05+00:00"`, `"2026-01-02T01:04:05+00:00"`)},
+			{name: "datetimeoffset", ddl: "DATETIMEOFFSET", literal: "'2026-01-02T03:04:05+02:00'", want: `"2026-01-02T01:04:05+00:00"`},
 			{name: "uniqueidentifier", ddl: "UNIQUEIDENTIFIER", literal: "'123E4567-E89B-12D3-A456-426655440000'", want: `"123e4567-e89b-12d3-a456-426655440000"`},
 			{name: "xml", ddl: "XML", literal: "'<a>1</a>'", want: `"<a>1</a>"`},
 		},

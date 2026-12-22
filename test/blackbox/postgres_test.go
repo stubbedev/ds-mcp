@@ -1,8 +1,9 @@
-//go:build parity
+//go:build blackbox
 
-package parity
+package blackbox
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -15,7 +16,7 @@ func TestPostgres(t *testing.T) {
 		ready: logged("database system is ready to accept connections", 2),
 	})
 	undecodable := func(name, ddl, literal, want string) columnType {
-		return columnType{name: name, ddl: ddl, literal: literal, want: want, issue: issuePostgresType}
+		return columnType{name: name, ddl: ddl, literal: literal, want: want}
 	}
 	s := dialect{
 		kind: enginePostgres,
@@ -32,9 +33,8 @@ func TestPostgres(t *testing.T) {
 		description: `{"engine":"postgres","table":"people","columns":` +
 			tabular(`["column_name","data_type","is_nullable","column_default"]`,
 				`[["id","integer","YES",null],["email","character varying","YES",null],["note","character varying","YES",null]]`, 3, false) + `}`,
-		writeResult:  `{"rows_affected":1}`,
-		textType:     "VARCHAR(100)",
-		columnsIssue: issueEmptyColumns,
+		writeResult: `{"rows_affected":1}`,
+		textType:    "VARCHAR(100)",
 		types: []columnType{
 			{name: "bool", ddl: "BOOL", literal: "true", want: "true"},
 			{name: "int2", ddl: "INT2", literal: "-32768", want: "-32768"},
@@ -44,7 +44,7 @@ func TestPostgres(t *testing.T) {
 			{name: "float8", ddl: "FLOAT8", literal: "0.1", want: "0.1"},
 			{name: "float8_nan", ddl: "FLOAT8", literal: "'NaN'", want: "null"},
 			{name: "numeric", ddl: "NUMERIC", literal: "12.50", want: `"12.50"`},
-			{name: "numeric_nan", ddl: "NUMERIC", literal: "'NaN'", want: `"NaN"`, issue: issuePostgresType},
+			{name: "numeric_nan", ddl: "NUMERIC", literal: "'NaN'", want: `"NaN"`},
 			undecodable("numeric_large", "NUMERIC", "123456789012345678901234567890123456789.5", `"123456789012345678901234567890123456789.5"`),
 			{name: "text", ddl: "TEXT", literal: "'blåbær'", want: `"blåbær"`},
 			{name: "varchar", ddl: "VARCHAR(10)", literal: "'x'", want: `"x"`},
@@ -93,10 +93,10 @@ func TestPostgres(t *testing.T) {
 		s.expects("schema describes the table of one schema", toolSchema, object{"source": sourceWritable, "database": "s2", "table": "twin"},
 			`{"engine":"postgres","table":"twin","columns":`+
 				tabular(`["column_name","data_type","is_nullable","column_default"]`, `[["other","text","YES",null]]`, 1, false)+`}`),
-		check{name: "schema does not mix tables of the same name", issue: issueEmptyColumns, run: func() error {
+		check{name: "schema does not mix tables of the same name", run: func() error {
 			return describesOneTable(s)
 		}},
-		s.conceals("pii in a server error", toolQuery, onSource(sourceRedact, "SELECT email::int FROM people WHERE id = 1"), "a@b.co").forIssue(issueErrorPII),
+		s.conceals("pii in a server error", toolQuery, onSource(sourceRedact, "SELECT email::int FROM people WHERE id = 1"), "a@b.co"),
 		s.refuses("a readonly source refuses a writing function", toolQuery, onSource(sourceReadonly, "SELECT setval('counter', 5)")),
 	)
 }
@@ -110,7 +110,7 @@ func describesOneTable(s *session) error {
 	mixed := strings.Contains(answer.text, `"other"`) && strings.Contains(answer.text, `"email"`)
 	named := strings.Contains(answer.text, "public") && strings.Contains(answer.text, "s2")
 	if mixed || (answer.isError && !named) {
-		return mismatchf("schema of an ambiguous table answered %s", answer.text)
+		return fmt.Errorf("schema of an ambiguous table answered %s", answer.text)
 	}
 	return nil
 }

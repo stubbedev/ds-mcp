@@ -1,6 +1,6 @@
-//go:build parity
+//go:build blackbox
 
-package parity
+package blackbox
 
 import (
 	"path/filepath"
@@ -24,9 +24,8 @@ func TestSQLite(t *testing.T) {
 		description: `{"engine":"sqlite","table":"people","columns":` +
 			tabular(`["cid","name","type","notnull","dflt_value","pk"]`,
 				`[[0,"id","INT",0,null,0],[1,"email","VARCHAR(100)",0,null,0],[2,"note","VARCHAR(100)",0,null,0]]`, 3, false) + `}`,
-		writeResult:  `{"rows_affected":1,"last_insert_id":1}`,
-		textType:     "VARCHAR(100)",
-		columnsIssue: issueEmptyColumns,
+		writeResult: `{"rows_affected":1,"last_insert_id":1}`,
+		textType:    "VARCHAR(100)",
 		types: []columnType{
 			{name: "integer", ddl: "INTEGER", literal: "9223372036854775807", want: "9223372036854775807"},
 			{name: "real", ddl: "REAL", literal: "1.5", want: "1.5"},

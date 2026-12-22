@@ -1,6 +1,6 @@
-//go:build parity
+//go:build blackbox
 
-package parity
+package blackbox
 
 import (
 	"encoding/json/jsontext"
@@ -43,7 +43,6 @@ type exchange struct {
 	name    string
 	payload any
 	want    string
-	issue   int
 }
 
 // engine describes how one database expresses the behaviour every engine shares.
@@ -145,7 +144,7 @@ func (e engine) run(t *testing.T) *session {
 		runChecks(t, s.expects("query with a limit", toolQuery, with(onSource(sourceWritable, e.limited.payload), "limit", 1), e.limited.want))
 	}
 	for _, read := range e.reads {
-		runChecks(t, s.expects("query "+read.name, toolQuery, onSource(sourceWritable, read.payload), read.want).forIssue(read.issue))
+		runChecks(t, s.expects("query "+read.name, toolQuery, onSource(sourceWritable, read.payload), read.want))
 	}
 	e.checkWrites(t, s)
 	runChecks(

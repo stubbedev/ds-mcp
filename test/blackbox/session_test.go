@@ -1,6 +1,6 @@
-//go:build parity
+//go:build blackbox
 
-package parity
+package blackbox
 
 import (
 	"encoding/json/jsontext"
@@ -91,7 +91,7 @@ func (w *workspace) capabilities() object {
 
 func (w *workspace) answer(request incoming) (outgoing, error) {
 	if w == nil || request.Method != methodRootsList {
-		return outgoing{}, mismatchf("the server sent an unexpected request %q", request.Method)
+		return outgoing{}, fmt.Errorf("the server sent an unexpected request %q", request.Method)
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -106,7 +106,7 @@ func (w *workspace) handshake() object {
 	return object{
 		"protocolVersion": sessionProtocol,
 		"capabilities":    w.capabilities(),
-		"clientInfo":      object{"name": "parity", "version": "0"},
+		"clientInfo":      object{"name": "blackbox", "version": "0"},
 	}
 }
 
@@ -127,7 +127,7 @@ func (s *session) initialize(client *workspace) error {
 		return fmt.Errorf("decode the initialize result: %w", err)
 	}
 	if negotiated.ProtocolVersion != sessionProtocol {
-		return mismatchf("negotiated protocol %q, want %q", negotiated.ProtocolVersion, sessionProtocol)
+		return fmt.Errorf("negotiated protocol %q, want %q", negotiated.ProtocolVersion, sessionProtocol)
 	}
 	return s.notify(outgoing{JSONRPC: jsonrpcVersion, Method: methodInitialized})
 }
@@ -156,7 +156,7 @@ type reply struct {
 func (s *session) call(tool string, args object) (reply, error) {
 	result, err := s.request(methodToolsCall, object{"name": tool, "arguments": args})
 	if protocol, ok := errors.AsType[*rpcError](err); ok {
-		return reply{}, mismatchf("%s answered with a %v, want a tool result", tool, protocol)
+		return reply{}, fmt.Errorf("%s answered with a %w, want a tool result", tool, protocol)
 	}
 	if err != nil {
 		return reply{}, err
@@ -173,7 +173,7 @@ func (s *session) call(tool string, args object) (reply, error) {
 		return reply{}, fmt.Errorf("decode the %s result: %w", tool, err)
 	}
 	if len(decoded.Content) != 1 || decoded.Content[0].Type != "text" {
-		return reply{}, mismatchf("%s returned %d content blocks, want one text block: %s", tool, len(decoded.Content), result)
+		return reply{}, fmt.Errorf("%s returned %d content blocks, want one text block: %s", tool, len(decoded.Content), result)
 	}
 	answer := reply{text: decoded.Content[0].Text, isError: decoded.IsError}
 	if answer.isError {
@@ -181,7 +181,7 @@ func (s *session) call(tool string, args object) (reply, error) {
 	}
 	if !strings.HasPrefix(answer.text, "{") {
 		if decoded.StructuredContent != nil {
-			return reply{}, mismatchf("%s returned structuredContent that is not an object: %s", tool, decoded.StructuredContent)
+			return reply{}, fmt.Errorf("%s returned structuredContent that is not an object: %s", tool, decoded.StructuredContent)
 		}
 		return answer, nil
 	}
@@ -197,7 +197,7 @@ func (s *session) succeed(tool string, args object) (string, error) {
 		return "", err
 	}
 	if answer.isError {
-		return "", mismatchf("%s failed: %s", tool, answer.text)
+		return "", fmt.Errorf("%s failed: %s", tool, answer.text)
 	}
 	return answer.text, nil
 }
@@ -216,11 +216,11 @@ func (s *session) refuse(tool string, args object, mentions ...string) error {
 		return err
 	}
 	if !answer.isError {
-		return mismatchf("%s succeeded, want an error result: %.500s", tool, answer.text)
+		return fmt.Errorf("%s succeeded, want an error result: %.500s", tool, answer.text)
 	}
 	for _, mention := range mentions {
 		if !strings.Contains(answer.text, mention) {
-			return mismatchf("the %s error does not mention %q: %s", tool, mention, answer.text)
+			return fmt.Errorf("the %s error does not mention %q: %s", tool, mention, answer.text)
 		}
 	}
 	return nil
@@ -252,7 +252,7 @@ func (s *session) conceal(tool string, args object, secret string) error {
 		return err
 	}
 	if strings.Contains(answer.text, secret) {
-		return mismatchf("%s leaked %q: %s", tool, secret, answer.text)
+		return fmt.Errorf("%s leaked %q: %s", tool, secret, answer.text)
 	}
 	return nil
 }

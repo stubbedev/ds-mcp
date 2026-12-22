@@ -1,6 +1,6 @@
-//go:build parity
+//go:build blackbox
 
-package parity
+package blackbox
 
 import (
 	"fmt"
@@ -8,9 +8,6 @@ import (
 )
 
 const (
-	issueReconnect    = 34
-	issueSharedLink   = 35
-	issueCredentials  = 36
 	awkwardUser       = "limited"
 	awkwardPassword   = "p@ss:w/rd#1?x=%41"
 	sourceProxied     = "proxied"
@@ -39,7 +36,6 @@ func testRedis(t *testing.T, kind, imageName, server string) {
 		cmd:   []string{server, "--save", "", "--appendonly", "no"},
 		ready: logged("Ready to accept connections", 1),
 	})
-	hash := func(flat, mapped string) string { return result(perImplementation(flat, mapped)) }
 	e := engine{
 		kind:       kind,
 		connection: object{"host": c.host, "port": c.port},
@@ -71,9 +67,9 @@ func testRedis(t *testing.T, kind, imageName, server string) {
 			{name: "LRANGE", payload: raw(`["LRANGE","list",0,-1]`), want: result(`["a","b"]`)},
 			{name: "SMEMBERS", payload: raw(`["SMEMBERS","set"]`), want: result(`["a"]`)},
 			{name: "SISMEMBER", payload: raw(`["SISMEMBER","set","a"]`), want: result("1")},
-			{name: "HGETALL is an object under RESP3", payload: raw(`["HGETALL","u:1"]`), want: hash(`["password","hunter2","age","3"]`, `{"password":"hunter2","age":"3"}`)},
-			{name: "HGETALL of a missing key", payload: raw(`["HGETALL","nope"]`), want: hash("[]", "{}")},
-			{name: "CONFIG GET is an object under RESP3", payload: raw(`["CONFIG","GET","appendonly"]`), want: hash(`["appendonly","no"]`, `{"appendonly":"no"}`)},
+			{name: "HGETALL is an object under RESP3", payload: raw(`["HGETALL","u:1"]`), want: result(`{"password":"hunter2","age":"3"}`)},
+			{name: "HGETALL of a missing key", payload: raw(`["HGETALL","nope"]`), want: result("{}")},
+			{name: "CONFIG GET is an object under RESP3", payload: raw(`["CONFIG","GET","appendonly"]`), want: result(`{"appendonly":"no"}`)},
 			{name: "XRANGE", payload: raw(`["XRANGE","stream","-","+"]`), want: result(`[["1-1",["k","v"]]]`)},
 			{name: "of a non-UTF-8 value", payload: raw(`["DUMP","nope"]`), want: result("null")},
 		},
@@ -96,9 +92,9 @@ func testRedis(t *testing.T, kind, imageName, server string) {
 		s.refuses("query payload that is not an array", toolQuery, onSource(sourceWritable, raw(`{"GET":"greeting"}`))),
 		s.refuses("query with a nested argument", toolQuery, onSource(sourceWritable, raw(`["GET",["greeting"]]`))),
 		s.expects("query in another database", toolQuery, with(onSource(sourceWritable, raw(`["GET","greeting"]`)), "database", "1"), result("null")),
-		s.conceals("pii in HGETALL", toolQuery, onSource(sourceRedact, raw(`["HGETALL","u:1"]`)), "hunter2").forIssue(issueErrorPII),
-		s.conceals("pii in HGET", toolQuery, onSource(sourceRedact, raw(`["HGET","u:1","password"]`)), "hunter2").forIssue(issueErrorPII),
-		s.conceals("pii in HMGET", toolQuery, onSource(sourceRedact, raw(`["HMGET","u:1","age","password"]`)), "hunter2").forIssue(issueErrorPII),
+		s.conceals("pii in HGETALL", toolQuery, onSource(sourceRedact, raw(`["HGETALL","u:1"]`)), "hunter2"),
+		s.conceals("pii in HGET", toolQuery, onSource(sourceRedact, raw(`["HGET","u:1","password"]`)), "hunter2"),
+		s.conceals("pii in HMGET", toolQuery, onSource(sourceRedact, raw(`["HMGET","u:1","age","password"]`)), "hunter2"),
 	)
 	testRedisConnections(t, e, c)
 }
@@ -132,31 +128,31 @@ func testRedisConnections(t *testing.T, e engine, c runningContainer) {
 	runChecks(
 		t,
 		s.expects("the database field", toolQuery, onSource("database_field", where), result(`"db3"`)),
-		s.expects("the DSN database", toolQuery, onSource(sourceDSNDatabase, where), result(`"db3"`)).forIssue(issueCredentials),
+		s.expects("the DSN database", toolQuery, onSource(sourceDSNDatabase, where), result(`"db3"`)),
 		s.expects("the database field beats the DSN", toolQuery, onSource(sourceDSNOther, where), result(`"db4"`)),
-		s.expects("an ACL user", toolQuery, onSource(sourceACL, greeting), result(`"hello"`)).forIssue(issueCredentials),
-		check{name: "a dropped connection is replaced", issue: issueReconnect, run: func() error {
+		s.expects("an ACL user", toolQuery, onSource(sourceACL, greeting), result(`"hello"`)),
+		check{name: "a dropped connection is replaced", run: func() error {
 			if err := s.expect(toolQuery, onSource(sourceProxied, greeting), result(`"hello"`)); err != nil {
-				return setupFailure(err)
+				return fmt.Errorf("set up: %w", err)
 			}
 			proxy.cut()
 			return s.expect(toolQuery, onSource(sourceProxied, greeting), result(`"hello"`))
 		}},
-		s.expects("the source keeps working after a drop", toolQuery, onSource(sourceProxied, greeting), result(`"hello"`)).forIssue(issueReconnect),
+		s.expects("the source keeps working after a drop", toolQuery, onSource(sourceProxied, greeting), result(`"hello"`)),
 	)
 
 	alone := startConfigured(t, with(sources(object{sourceSwitched: e.source(nil), sourceBlocked: e.source(nil)}), "query_timeout_seconds", 2))
 	runChecks(
 		t,
-		check{name: "SELECT does not move later calls", issue: issueSharedLink, run: func() error {
+		check{name: "SELECT does not move later calls", run: func() error {
 			if _, err := alone.call(toolExecute, onSource(sourceSwitched, raw(`["SELECT","3"]`))); err != nil {
-				return setupFailure(err)
+				return fmt.Errorf("set up: %w", err)
 			}
 			return alone.expect(toolQuery, onSource(sourceSwitched, greeting), result(`"hello"`))
 		}},
-		check{name: "a blocking command does not block later calls", issue: issueSharedLink, run: func() error {
+		check{name: "a blocking command does not block later calls", run: func() error {
 			if _, err := alone.call(toolQuery, onSource(sourceBlocked, raw(`["XREAD","BLOCK","0","STREAMS","nostream","$"]`))); err != nil {
-				return setupFailure(err)
+				return fmt.Errorf("set up: %w", err)
 			}
 			return alone.expect(toolQuery, onSource(sourceBlocked, greeting), result(`"hello"`))
 		}},
@@ -170,5 +166,5 @@ func testRedisConnections(t *testing.T, e engine, c runningContainer) {
 		t.Fatal(err)
 	}
 	locked := startConfigured(t, sources(object{sourceWritable: e.source(object{"password": awkwardPassword})}))
-	runChecks(t, locked.expects("a password that needs escaping", toolQuery, onSource(sourceWritable, greeting), result(`"hello"`)).forIssue(issueCredentials))
+	runChecks(t, locked.expects("a password that needs escaping", toolQuery, onSource(sourceWritable, greeting), result(`"hello"`)))
 }

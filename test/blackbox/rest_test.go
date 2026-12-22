@@ -1,6 +1,6 @@
-//go:build parity
+//go:build blackbox
 
-package parity
+package blackbox
 
 import (
 	"fmt"
@@ -10,8 +10,6 @@ import (
 )
 
 const (
-	issueRestDSN = 38
-
 	restNoteWithPII = `{"id":2,"note":"` + noteWithPII + `"}`
 )
 
@@ -46,7 +44,7 @@ func TestElasticsearch(t *testing.T) {
 	}))
 	s := testSearch(t, engineElasticsearch, c)
 	runChecks(t, s.conceals("pii in _sql rows", toolQuery,
-		onSource(sourceRedact, rest(http.MethodPost, "/_sql?format=json", object{"query": "SELECT id, password FROM people WHERE id = 1"})), "hunter2").forIssue(issueErrorPII))
+		onSource(sourceRedact, rest(http.MethodPost, "/_sql?format=json", object{"query": "SELECT id, password FROM people WHERE id = 1"})), "hunter2"))
 }
 
 func TestOpenSearch(t *testing.T) {
@@ -86,7 +84,7 @@ func testSearch(t *testing.T, kind string, c runningContainer) *session {
 			{name: "without a method", payload: raw(`{"path":"/people/_count?filter_path=count"}`), want: `{"count":2}`},
 			{name: "without a leading slash", payload: raw(`{"path":"people/_count?filter_path=count"}`), want: `{"count":2}`},
 			{name: "with a POST body", payload: rest(http.MethodPost, "/people/_count?filter_path=count", object{"query": object{"term": object{"id": 1}}}), want: `{"count":1}`},
-			{name: "of a text endpoint", payload: rest(http.MethodGet, "/_cat/indices?h=index", nil), want: `"people\n"`, issue: issueRestDSN},
+			{name: "of a text endpoint", payload: rest(http.MethodGet, "/_cat/indices?h=index", nil), want: `"people\n"`},
 		},
 		write:       rest(http.MethodPost, "/people/_doc/9?refresh=true&filter_path=result,_id", object{"id": 9, "note": "fresh"}),
 		writeResult: `{"_id":"9","result":"created"}`,
@@ -196,7 +194,7 @@ func testRestStub(t *testing.T, kind, keyHeader, keyValue string) {
 	authorized := func(user, password string) func(seenRequest) error {
 		return func(seen seenRequest) error {
 			if got, want := seen.header.Get(headerAuthorization), basicAuth(user, password); got != want {
-				return mismatchf("Authorization is %q, want %q", got, want)
+				return fmt.Errorf("Authorization is %q, want %q", got, want)
 			}
 			return nil
 		}
@@ -205,33 +203,33 @@ func testRestStub(t *testing.T, kind, keyHeader, keyValue string) {
 		t,
 		sees("the API key header", "key", func(seen seenRequest) error {
 			if got := seen.header.Get(keyHeader); got != keyValue {
-				return mismatchf("%s is %q, want %q", keyHeader, got, keyValue)
+				return fmt.Errorf("%s is %q, want %q", keyHeader, got, keyValue)
 			}
 			return nil
 		}),
 		sees("the path and query string", "plain", func(seen seenRequest) error {
 			if seen.path != "/i/_search" || seen.query != "size=1" {
-				return mismatchf("the server saw %s?%s", seen.path, seen.query)
+				return fmt.Errorf("the server saw %s?%s", seen.path, seen.query)
 			}
 			return nil
 		}),
 		sees("the user and password fields", "login", authorized("u", "p@ss:w/rd")),
-		sees("the login of the DSN", "dsn", authorized("u", "pw")).forIssue(issueRestDSN),
+		sees("the login of the DSN", "dsn", authorized("u", "pw")),
 		sees("the path of the DSN", "dsn", func(seen seenRequest) error {
 			if seen.path != "/prefix/i/_search" {
-				return mismatchf("the server saw the path %s", seen.path)
+				return fmt.Errorf("the server saw the path %s", seen.path)
 			}
 			return nil
-		}).forIssue(issueRestDSN),
-		s.expects("a text body", toolQuery, onSource("plain", rest(http.MethodGet, "/text", nil)), `"epoch green\n"`).forIssue(issueRestDSN),
+		}),
+		s.expects("a text body", toolQuery, onSource("plain", rest(http.MethodGet, "/text", nil)), `"epoch green\n"`),
 		s.expects("a body that is not an object", toolQuery, onSource("plain", rest(http.MethodGet, "/list", nil)), "[1,2]"),
 		s.refuses("an error status", toolQuery, onSource("plain", rest(http.MethodGet, "/broken", nil)), "502"),
-		s.refuses("a text error body", toolQuery, onSource("plain", rest(http.MethodGet, "/broken", nil)), "upstream is asleep").forIssue(issueRestDSN),
+		s.refuses("a text error body", toolQuery, onSource("plain", rest(http.MethodGet, "/broken", nil)), "upstream is asleep"),
 		s.refuses("a request without a path", toolQuery, onSource("plain", raw(`{"method":"GET"}`)), "path"),
 		s.refuses("a method that is not text", toolQuery, onSource("plain", raw(`{"method":1,"path":"/"}`)), "method"),
 	)
 	if kind != engineQdrant {
-		runChecks(t, s.conceals("pii named by column objects", toolQuery, onSource("redact", rest(http.MethodPost, "/_sql", object{"query": "SELECT 1"})), "hunter2").forIssue(issueErrorPII))
+		runChecks(t, s.conceals("pii named by column objects", toolQuery, onSource("redact", rest(http.MethodPost, "/_sql", object{"query": "SELECT 1"})), "hunter2"))
 	}
 }
 

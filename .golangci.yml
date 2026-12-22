@@ -3,7 +3,7 @@ version: "2"
 run:
   timeout: 5m
   build-tags:
-    - parity
+    - blackbox
     - integration
     - perf
 

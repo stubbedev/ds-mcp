@@ -1,6 +1,6 @@
-//go:build parity
+//go:build blackbox
 
-package parity
+package blackbox
 
 import (
 	"bufio"
@@ -96,7 +96,7 @@ func (l launch) withEnv(env map[string]string) launch {
 // command gives the server an empty home and none of the caller's DS_MCP_* variables.
 func (l launch) command(t *testing.T, ctx context.Context) (*exec.Cmd, *output) {
 	t.Helper()
-	cmd := exec.CommandContext(ctx, subject.binary, l.args...)
+	cmd := exec.CommandContext(ctx, subject, l.args...)
 	cmd.Dir = l.dir
 	if cmd.Dir == "" {
 		cmd.Dir = t.TempDir()

@@ -1,11 +1,12 @@
-//go:build parity
+//go:build blackbox
 
-package parity
+package blackbox
 
 import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/pem"
+	"fmt"
 	"maps"
 	"net/http"
 	"path/filepath"
@@ -65,14 +66,14 @@ func TestSSH(t *testing.T) {
 			}
 			return everySource(text, "remote", true)
 		}},
-		check{name: "a dropped tunnel is replaced", issue: issueReconnect, run: func() error {
+		check{name: "a dropped tunnel is replaced", run: func() error {
 			if err := s.expect(toolQuery, onSource("password", root), `{"ok":true}`); err != nil {
-				return setupFailure(err)
+				return fmt.Errorf("set up: %w", err)
 			}
 			bastion.cut()
 			return s.expect(toolQuery, onSource("password", root), `{"ok":true}`)
 		}},
-		works("the source keeps working after a drop", "password").forIssue(issueReconnect),
+		works("the source keeps working after a drop", "password"),
 	)
 }
 
@@ -96,7 +97,7 @@ func everySource(listing, field string, want any) error {
 	}
 	for _, source := range decoded.(object)["sources"].([]any) {
 		if got := source.(object)[field]; got != want {
-			return mismatchf("%s is %v, want %v: %s", field, got, want, listing)
+			return fmt.Errorf("%s is %v, want %v: %s", field, got, want, listing)
 		}
 	}
 	return nil

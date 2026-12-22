@@ -344,7 +344,7 @@ resource `ds://<source>/schema`.
 ```sh
 just check              # the CI gate: vet, lint, tests, launchers, schema and version drift
 just test-integration   # engine packages against real servers; needs docker
-just test-parity        # black-box suite on the built binary; needs docker
+just test-blackbox      # black-box suite on the built binary; needs docker
 just install-hooks
 ```
 

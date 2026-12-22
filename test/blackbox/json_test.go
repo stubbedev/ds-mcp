@@ -1,6 +1,6 @@
-//go:build parity
+//go:build blackbox
 
-package parity
+package blackbox
 
 import (
 	"encoding/json/jsontext"
@@ -62,10 +62,10 @@ func matchJSON(got, golden string) error {
 	}
 	have, err := decode(got)
 	if err != nil {
-		return mismatchf("not JSON: %v", err)
+		return fmt.Errorf("not JSON: %w", err)
 	}
 	if err := compare("", have, want); err != nil {
-		return mismatchf("%v\n got: %.4000s\nwant: %.4000s", err, got, golden)
+		return fmt.Errorf("%w\n got: %.4000s\nwant: %.4000s", err, got, golden)
 	}
 	return nil
 }

@@ -1,14 +1,13 @@
-//go:build parity
+//go:build blackbox
 
-package parity
+package blackbox
 
 import (
+	"errors"
 	"maps"
 	"net/http"
 	"testing"
 )
-
-const issueReservedAlias = 43
 
 // guarded lists payloads by whether query may send them; no server is needed, a trap shows whether one was called.
 type guarded struct {
@@ -16,7 +15,6 @@ type guarded struct {
 	reads   []any
 	writes  []any
 	bypass  []any
-	issue   int
 	connect object
 }
 
@@ -50,7 +48,7 @@ func guardCases() []guarded {
 	return []guarded{
 		{engine: engineMySQL, reads: mysqlReads, writes: mysqlWrites},
 		{
-			engine: engineMariaDB, reads: mysqlReads, writes: mysqlWrites, issue: issueExecutableComment,
+			engine: engineMariaDB, reads: mysqlReads, writes: mysqlWrites,
 			bypass: []any{
 				"SELECT 'written' /*M! INTO OUTFILE '/tmp/proof' */", "SELECT 'written' /*M!100100 INTO OUTFILE '/tmp/proof' */",
 				"SELECT 'written' /*M!100100INTO OUTFILE '/tmp/proof' */",
@@ -73,7 +71,6 @@ func guardCases() []guarded {
 				"SELECT a INTO newt FROM t UNION SELECT b FROM u", "SHUTDOWN", "EXEC sp_who", "SELECT 1; SHUTDOWN", "MERGE t USING u ON 1 = 1 WHEN MATCHED THEN DELETE;",
 			},
 			bypass: []any{"SELECT * FROM t SHUTDOWN", "SELECT * FROM t CHECKPOINT", "SELECT * FROM t RECONFIGURE", "SELECT 1 SHUTDOWN"},
-			issue:  issueReservedAlias,
 		},
 		{
 			engine: engineClickHouse,
@@ -138,7 +135,7 @@ func TestReadGuard(t *testing.T) {
 						return err
 					}
 					if n != 0 {
-						return mismatchf("the guard let it through to the server")
+						return errors.New("the guard let it through to the server")
 					}
 					return nil
 				}}
@@ -147,7 +144,7 @@ func TestReadGuard(t *testing.T) {
 				runChecks(t, refused(payload))
 			}
 			for _, payload := range g.bypass {
-				runChecks(t, refused(payload).forIssue(g.issue))
+				runChecks(t, refused(payload))
 			}
 			for _, payload := range g.reads {
 				runChecks(t, check{name: "allows " + label(payload), run: func() error {
@@ -156,7 +153,7 @@ func TestReadGuard(t *testing.T) {
 						return err
 					}
 					if n == 0 {
-						return mismatchf("the guard refused a read")
+						return errors.New("the guard refused a read")
 					}
 					return nil
 				}})

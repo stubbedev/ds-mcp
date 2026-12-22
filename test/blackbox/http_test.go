@@ -1,6 +1,6 @@
-//go:build parity
+//go:build blackbox
 
-package parity
+package blackbox
 
 import (
 	"bufio"
@@ -153,7 +153,7 @@ func readAnswer(response *http.Response, request outgoing, serve func(incoming) 
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
 		body, err := io.ReadAll(io.LimitReader(response.Body, maxErrorBody))
-		return incoming{}, errors.Join(mismatchf("%s answered HTTP %s: %s", request.Method, response.Status, body), err)
+		return incoming{}, errors.Join(fmt.Errorf("%s answered HTTP %s: %s", request.Method, response.Status, body), err)
 	}
 	var answer *incoming
 	err := messages(response, func(m incoming) (bool, error) {
@@ -170,7 +170,7 @@ func readAnswer(response *http.Response, request outgoing, serve func(incoming) 
 		return incoming{}, err
 	}
 	if answer == nil {
-		return incoming{}, mismatchf("the response stream of %s ended without an answer", request.Method)
+		return incoming{}, fmt.Errorf("the response stream of %s ended without an answer", request.Method)
 	}
 	return *answer, nil
 }
@@ -230,7 +230,7 @@ func (h *sessionHTTP) follow(request *http.Request, opened chan<- struct{}) erro
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return mismatchf("got HTTP %s", response.Status)
+		return fmt.Errorf("got HTTP %s", response.Status)
 	}
 	close(opened)
 	return messages(response, func(m incoming) (bool, error) {
@@ -256,7 +256,7 @@ func (h *sessionHTTP) notify(m outgoing) error {
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusAccepted {
-		return mismatchf("a message without an answer got HTTP %s, want 202", response.Status)
+		return fmt.Errorf("a message without an answer got HTTP %s, want 202", response.Status)
 	}
 	return nil
 }
@@ -303,6 +303,6 @@ func (h statelessHTTP) roundTrip(request outgoing) (incoming, error) {
 		return incoming{}, err
 	}
 	return readAnswer(response, request, func(m incoming) error {
-		return mismatchf("the server sent %s to a client that may not be asked", m.Method)
+		return fmt.Errorf("the server sent %s to a client that may not be asked", m.Method)
 	})
 }

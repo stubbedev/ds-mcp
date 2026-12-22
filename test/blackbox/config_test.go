@@ -1,6 +1,6 @@
-//go:build parity
+//go:build blackbox
 
-package parity
+package blackbox
 
 import (
 	"encoding/json/v2"
@@ -17,8 +17,6 @@ import (
 )
 
 const (
-	issueDotenv = 42
-
 	settleDeadline = 5 * time.Second
 )
 
@@ -50,7 +48,7 @@ func (s *session) lists(names ...string) error {
 		got = append(got, source.Name)
 	}
 	if !slices.Equal(got, names) {
-		return mismatchf("sources are %q, want %q", got, names)
+		return fmt.Errorf("sources are %q, want %q", got, names)
 	}
 	return nil
 }
@@ -180,8 +178,8 @@ func TestConfigValidation(t *testing.T) {
 		{"unknown pii detector", one(`{"engine":"mysql","pii":{"values":["nope"]}}`), []string{"nope", "credit_card"}},
 		{"unknown pii mode", one(`{"engine":"mysql","pii":{"mode":"nope"}}`), nil},
 		{"port out of range", one(`{"engine":"mysql","port":65536}`), nil},
-		{"unset variable", one(`{"engine":"mysql","password":"${PARITY_UNSET}"}`), []string{"PARITY_UNSET", "password"}},
-		{"unterminated variable", one(`{"engine":"mysql","password":"${PARITY"}`), []string{"password"}},
+		{"unset variable", one(`{"engine":"mysql","password":"${BLACKBOX_UNSET}"}`), []string{"BLACKBOX_UNSET", "password"}},
+		{"unterminated variable", one(`{"engine":"mysql","password":"${BLACKBOX"}`), []string{"password"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -247,16 +245,13 @@ func TestFlags(t *testing.T) {
 	}
 }
 
-// undeclaredOnBaseline removes what the loader of the baseline enforced or accepted without its schema saying so.
-var undeclaredOnBaseline = strings.NewReplacer("/sources required\n", "/sources\n", "/sources/*/uri\n", "")
-
 func TestGenSchema(t *testing.T) {
 	t.Parallel()
 	golden, err := os.ReadFile(filepath.Join("testdata", "config_fields.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := perImplementation(undeclaredOnBaseline.Replace(string(golden)), string(golden))
+	want := string(golden)
 	dir := t.TempDir()
 	for _, args := range [][]string{{commandGenSchema}, {commandGenSchema, flagOutput, schemaFile}, {commandGenSchema, flagOutputShort, schemaFile}} {
 		if got := runToExit(t, launch{args: args, dir: dir}); got.code != 0 {
@@ -439,7 +434,7 @@ func (k keyed) sends(s *session, want string) error {
 		return err
 	}
 	if got := request.header.Get(headerAPIKey); got != want {
-		return mismatchf("the variable expanded to %q, want %q", got, want)
+		return fmt.Errorf("the variable expanded to %q, want %q", got, want)
 	}
 	return nil
 }
@@ -492,11 +487,11 @@ func TestDotenv(t *testing.T) {
 				k.dotenv(t, "KEY=first\n")
 				return k.sends(s, "first")
 			}},
-			check{name: "a changed .env is picked up", issue: issueDotenv, run: func() error {
+			check{name: "a changed .env is picked up", run: func() error {
 				k.dotenv(t, "KEY=second one\n")
 				return k.sends(s, "second one")
 			}},
-			check{name: "a removed .env is picked up", issue: issueDotenv, run: func() error {
+			check{name: "a removed .env is picked up", run: func() error {
 				if err := os.Remove(filepath.Join(k.dir, ".env")); err != nil {
 					return err
 				}

@@ -1,18 +1,11 @@
-//go:build parity
+//go:build blackbox
 
-package parity
+package blackbox
 
 import (
 	"fmt"
 	"strings"
 	"testing"
-)
-
-const (
-	issueErrorPII     = 32
-	issuePostgresType = 37
-	issueEmptyColumns = 40
-	issueClickHouse   = 41
 )
 
 // columnType is one column of the types table: how it is declared, filled and rendered.
@@ -21,23 +14,21 @@ type columnType struct {
 	ddl     string
 	literal string
 	want    string
-	issue   int
 }
 
 type dialect struct {
-	kind         string
-	connection   object
-	container    string
-	viaDocker    object
-	prepare      []string
-	tableSuffix  string
-	textType     string
-	contents     string
-	description  string
-	writeResult  string
-	types        []columnType
-	reads        []exchange
-	columnsIssue int
+	kind        string
+	connection  object
+	container   string
+	viaDocker   object
+	prepare     []string
+	tableSuffix string
+	textType    string
+	contents    string
+	description string
+	writeResult string
+	types       []columnType
+	reads       []exchange
 }
 
 func tabular(columns, rows string, count int, truncated bool) string {
@@ -72,7 +63,6 @@ func (d dialect) engine() engine {
 			name:    "type " + c.name,
 			payload: fmt.Sprintf("SELECT %s FROM types WHERE row_id = 1", column),
 			want:    cell(column, c.want),
-			issue:   c.issue,
 		})
 	}
 	reads = append(reads, exchange{
@@ -139,7 +129,7 @@ func (d dialect) run(t *testing.T) *session {
 	runChecks(
 		t,
 		s.expects("query of an empty table keeps its columns", toolQuery, onSource(sourceWritable, "SELECT id, name FROM empty_one"),
-			tabular(`["id","name"]`, "[]", 0, false)).forIssue(d.columnsIssue),
+			tabular(`["id","name"]`, "[]", 0, false)),
 		s.expects("query with a trailing semicolon", toolQuery, onSource(sourceWritable, "SELECT 1 AS one;"), cell("one", "1")),
 		s.expects("query with limit 0", toolQuery, with(onSource(sourceWritable, selectPeople), "limit", 0), tabular(peopleColumns, "[]", 0, true)),
 		s.expects("query of a common table expression", toolQuery, onSource(sourceWritable, "WITH x AS (SELECT 1 AS one) SELECT one FROM x"), cell("one", "1")),
@@ -164,20 +154,20 @@ func describesPII(s *session) error {
 	}
 	described, ok := decoded.(object)["columns"].(object)
 	if !ok {
-		return mismatchf("no described columns in %s", text)
+		return fmt.Errorf("no described columns in %s", text)
 	}
 	headers, ok := described["columns"].([]any)
 	if !ok || len(headers) == 0 || headers[len(headers)-1] != "pii" {
-		return mismatchf("the last described column is not pii: %s", text)
+		return fmt.Errorf("the last described column is not pii: %s", text)
 	}
 	rows, ok := described["rows"].([]any)
 	if !ok || len(rows) != 3 {
-		return mismatchf("want three described columns: %s", text)
+		return fmt.Errorf("want three described columns: %s", text)
 	}
 	for i, row := range rows {
 		cells, ok := row.([]any)
 		if !ok || len(cells) != len(headers) || cells[len(cells)-1] != (i == 1) {
-			return mismatchf("row %d should have pii = %t: %s", i, i == 1, text)
+			return fmt.Errorf("row %d should have pii = %t: %s", i, i == 1, text)
 		}
 	}
 	return nil

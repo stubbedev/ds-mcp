@@ -1,6 +1,6 @@
-//go:build parity
+//go:build blackbox
 
-package parity
+package blackbox
 
 import (
 	"encoding/json/v2"
@@ -15,8 +15,6 @@ import (
 )
 
 const (
-	issueMarker = 39
-
 	codeInvalidParams = -32602
 )
 
@@ -89,19 +87,19 @@ func (l listedTool) matches(want toolSpec) error {
 		arguments[name] = node.baseType()
 	}
 	if len(arguments) != len(want.arguments) || !maps.Equal(arguments, want.arguments) && len(want.arguments) > 0 {
-		return mismatchf("arguments are %v, want %v", arguments, want.arguments)
+		return fmt.Errorf("arguments are %v, want %v", arguments, want.arguments)
 	}
 	if required := slices.Sorted(slices.Values(l.InputSchema.Required)); !slices.Equal(required, want.required) {
-		return mismatchf("required arguments are %q, want %q", required, want.required)
+		return fmt.Errorf("required arguments are %q, want %q", required, want.required)
 	}
 	if l.InputSchema.baseType() != "object" || l.Description == "" {
-		return mismatchf("want an object schema and a description, got %+v", l)
+		return fmt.Errorf("want an object schema and a description, got %+v", l)
 	}
 	if l.Annotations.ReadOnlyHint != want.readOnly {
-		return mismatchf("readOnlyHint is %t, want %t", l.Annotations.ReadOnlyHint, want.readOnly)
+		return fmt.Errorf("readOnlyHint is %t, want %t", l.Annotations.ReadOnlyHint, want.readOnly)
 	}
 	if hint := l.Annotations.DestructiveHint; want.destructive && (hint == nil || !*hint) {
-		return mismatchf("destructiveHint is not set")
+		return errors.New("destructiveHint is not set")
 	}
 	return nil
 }
@@ -136,7 +134,7 @@ func TestTools(t *testing.T) {
 		s.refuses("an argument of the wrong type is an error result", toolPing, object{"source": 1}),
 		s.refuses("a negative limit is an error result", toolQuery, with(onSource("db", "SELECT 1"), "limit", -1)),
 		s.refuses("an unknown source names the known ones", toolQuery, onSource("missing", "SELECT 1"), "unknown source", "missing", "db"),
-		s.refuses("an unknown argument is an error", toolPing, with(db, "sauce", "db")).forIssue(issueMarker),
+		s.refuses("an unknown argument is an error", toolPing, with(db, "sauce", "db")),
 		check{name: "an unknown tool is a protocol error", run: func() error {
 			_, err := s.request(methodToolsCall, object{"name": "list_tables", "arguments": object{}})
 			return protocolError(err, codeInvalidParams)
@@ -146,14 +144,14 @@ func TestTools(t *testing.T) {
 
 func protocolError(err error, code int) error {
 	if err == nil {
-		return mismatchf("the request succeeded, want protocol error %d", code)
+		return errors.New("the request succeeded, want protocol error %d", code)
 	}
 	protocol, ok := errors.AsType[*rpcError](err)
 	if !ok {
 		return err
 	}
 	if protocol.Code != code {
-		return mismatchf("got %v, want code %d", protocol, code)
+		return fmt.Errorf("got %w, want code %d", protocol, code)
 	}
 	return nil
 }
@@ -192,7 +190,7 @@ func TestResources(t *testing.T) {
 				return err
 			}
 			if len(read.Contents) != 1 || read.Contents[0].URI != "ds://db/schema" {
-				return mismatchf("want one content of ds://db/schema: %s", result)
+				return fmt.Errorf("want one content of ds://db/schema: %s", result)
 			}
 			return matchJSON(read.Contents[0].Text, `{"engine":"sqlite","tables":`+cell("name", `"widgets"`)+`}`)
 		}},
@@ -209,7 +207,7 @@ func TestResources(t *testing.T) {
 
 func anyProtocolError(err error) error {
 	if err == nil {
-		return mismatchf("the request succeeded, want a protocol error")
+		return errors.New("the request succeeded, want a protocol error")
 	}
 	if _, ok := errors.AsType[*rpcError](err); !ok {
 		return err
@@ -227,7 +225,7 @@ func matchMembers(result []byte, member, golden string) error {
 		return err
 	}
 	if err := compare("/"+member, decoded.(object)[member], want); err != nil {
-		return mismatchf("%v in %s", err, result)
+		return fmt.Errorf("%w in %s", err, result)
 	}
 	return nil
 }
@@ -243,11 +241,11 @@ func parseMarker(text string) (marker, error) {
 	shown, rest, found := strings.Cut(text, "[truncated ")
 	note, call, hasCall := strings.Cut(strings.TrimSuffix(rest, "]"), "; "+toolReadMore+" ")
 	if !found || !hasCall {
-		return marker{}, mismatchf("no read_more marker in %.700q", text)
+		return marker{}, fmt.Errorf("no read_more marker in %.700q", text)
 	}
 	var arguments object
 	if err := json.Unmarshal([]byte(call), &arguments); err != nil {
-		return marker{}, mismatchf("the marker arguments are not JSON: %q", call)
+		return marker{}, fmt.Errorf("the marker arguments are not JSON: %q", call)
 	}
 	return marker{shown: shown, note: note, arguments: arguments}, nil
 }
@@ -272,7 +270,7 @@ func (s *session) truncatedCell(sql string, pick func(rows []any) any) (marker, 
 	}
 	cut, ok := pick(decoded.(object)["rows"].([]any)).(string)
 	if !ok {
-		return marker{}, mismatchf("nothing was truncated in %.700s", text)
+		return marker{}, fmt.Errorf("nothing was truncated in %.700s", text)
 	}
 	return parseMarker(cut)
 }
@@ -313,13 +311,13 @@ func TestReadMore(t *testing.T) {
 		t,
 		check{name: "a long string keeps a prefix and counts characters", run: func() error {
 			if text.shown != strings.Repeat("a", 512) || text.note != "12000 chars" {
-				return mismatchf("shown %d characters, note %q", len(text.shown), text.note)
+				return fmt.Errorf("shown %d characters, note %q", len(text.shown), text.note)
 			}
 			return nil
 		}},
 		check{name: "a long array keeps 5000 items", run: func() error {
 			if rows.note != "3 items" {
-				return mismatchf("note %q", rows.note)
+				return fmt.Errorf("note %q", rows.note)
 			}
 			return nil
 		}},
@@ -333,8 +331,8 @@ func TestReadMore(t *testing.T) {
 		s.expects("a scalar", toolReadMore, with(rows.page(0), "pointer", "/row_count"), `{"value":5003}`),
 		s.refuses("a pointer to nothing", toolReadMore, with(text.page(0), "pointer", "/rows/9/0")),
 		s.refuses("an unknown id", toolReadMore, object{"id": "000000000000"}, "000000000000"),
-		s.expects("the arguments of the marker, verbatim", toolReadMore, text.arguments, window(quoted(4096, 0), 512, 4096, 12000, true)).forIssue(issueMarker),
-		s.refuses("unknown arguments", toolReadMore, object{"id": text.arguments["id"], "ptr": "/rows/0/0", "off": 512}).forIssue(issueMarker),
+		s.expects("the arguments of the marker, verbatim", toolReadMore, text.arguments, window(quoted(4096, 0), 512, 4096, 12000, true)),
+		s.refuses("unknown arguments", toolReadMore, object{"id": text.arguments["id"], "ptr": "/rows/0/0", "off": 512}),
 	)
 	stranger := startConfigured(t, config)
 	runChecks(t, stranger.refuses("ids of another process", toolReadMore, text.page(0)))
@@ -355,7 +353,7 @@ func TestLimits(t *testing.T) {
 			}
 			answer := decoded.(object)
 			if answer["row_count"] != number(strconv.Itoa(rows)) || answer["truncated"] != truncated {
-				return mismatchf("row_count %v, truncated %v; want %d, %t", answer["row_count"], answer["truncated"], rows, truncated)
+				return fmt.Errorf("row_count %v, truncated %v; want %d, %t", answer["row_count"], answer["truncated"], rows, truncated)
 			}
 			return nil
 		}}

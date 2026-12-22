@@ -1,9 +1,10 @@
-//go:build parity
+//go:build blackbox
 
-package parity
+package blackbox
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -11,8 +12,6 @@ import (
 	"sync"
 	"testing"
 )
-
-const issueSharedRoots = 31
 
 func workspaceWith(t *testing.T, name string) string {
 	t.Helper()
@@ -68,9 +67,9 @@ func TestHTTPRoots(t *testing.T) {
 	runChecks(
 		t,
 		check{name: "a client is asked for its roots", run: func() error { return a.lists("first") }},
-		check{name: "a second client gets its own sources", issue: issueSharedRoots, run: func() error { return b.lists("second") }},
-		b.refuses("a second client cannot query the first one's source", toolQuery, onSource("first", "SELECT 1"), "unknown source").forIssue(issueSharedRoots),
-		check{name: "two clients at once each get their own sources", issue: issueSharedRoots, run: func() error {
+		check{name: "a second client gets its own sources", run: func() error { return b.lists("second") }},
+		b.refuses("a second client cannot query the first one's source", toolQuery, onSource("first", "SELECT 1"), "unknown source"),
+		check{name: "two clients at once each get their own sources", run: func() error {
 			return concurrently(
 				func() error { return a.lists("first") },
 				func() error { return b.lists("second") },
@@ -134,7 +133,7 @@ func TestHTTPConfig(t *testing.T) {
 			}
 			defer response.Body.Close()
 			if response.StatusCode != http.StatusNotFound {
-				return mismatchf("got HTTP %s, want 404", response.Status)
+				return fmt.Errorf("got HTTP %s, want 404", response.Status)
 			}
 			return nil
 		}},
@@ -150,10 +149,10 @@ func admission(name string, server httpServer, header http.Header, allowed bool)
 			return err
 		}
 		if err == nil {
-			return mismatchf("the request was served")
+			return errors.New("the request was served")
 		}
-		if _, refused := errors.AsType[mismatch](err); !refused || !strings.Contains(err.Error(), "HTTP 403") {
-			return errors.Join(mismatchf("want HTTP 403"), err)
+		if !strings.Contains(err.Error(), "HTTP 403") {
+			return fmt.Errorf("want HTTP 403: %w", err)
 		}
 		return nil
 	}}

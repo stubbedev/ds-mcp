@@ -1,6 +1,6 @@
-//go:build parity
+//go:build blackbox
 
-package parity
+package blackbox
 
 import (
 	"bytes"
@@ -232,7 +232,7 @@ func (s *stub) last() (seenRequest, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(s.seen) == 0 {
-		return seenRequest{}, mismatchf("the stub server received no request")
+		return seenRequest{}, errors.New("the stub server received no request")
 	}
 	return s.seen[len(s.seen)-1], nil
 }
