@@ -27,6 +27,14 @@ lint:
 test:
     go test ./...
 
+# Run the engine tests that start containers.
+test-integration:
+    go test -tags integration ./internal/...
+
+# Run the black-box suite on a build of this tree; needs docker. PATTERN selects engines, as in ^TestMySQL$.
+test-parity pattern=".": build
+    DS_MCP_PARITY_BINARY="$PWD/bin/ds-mcp" go test -tags parity -count=1 -run '{{pattern}}' ./test/parity
+
 # Run the merge gate that CI runs.
 check: vet lint test build
 

@@ -1,0 +1,54 @@
+/$schema
+/http
+/http/addr
+/http/allowed_origins
+/http/json_response
+/http/path
+/http/stateless
+/query_timeout_seconds
+/sources
+/sources/*/api_key
+/sources/*/connect_timeout_seconds
+/sources/*/database
+/sources/*/default_database
+/sources/*/description
+/sources/*/docker
+/sources/*/docker/container required
+/sources/*/docker/port
+/sources/*/dsn
+/sources/*/engine = clickhouse
+/sources/*/engine = elasticsearch
+/sources/*/engine = mariadb
+/sources/*/engine = mongodb
+/sources/*/engine = mssql
+/sources/*/engine = mysql
+/sources/*/engine = opensearch
+/sources/*/engine = postgres
+/sources/*/engine = qdrant
+/sources/*/engine = redis
+/sources/*/engine = sqlite
+/sources/*/engine = valkey
+/sources/*/engine required
+/sources/*/host
+/sources/*/password
+/sources/*/path
+/sources/*/pii
+/sources/*/pii/columns
+/sources/*/pii/mode
+/sources/*/pii/mode = drop
+/sources/*/pii/mode = hash
+/sources/*/pii/mode = redact
+/sources/*/pii/values
+/sources/*/port
+/sources/*/readonly
+/sources/*/ssh
+/sources/*/ssh/host required
+/sources/*/ssh/identity_file
+/sources/*/ssh/insecure_ignore_host_key
+/sources/*/ssh/known_hosts_file
+/sources/*/ssh/passphrase
+/sources/*/ssh/password
+/sources/*/ssh/port
+/sources/*/ssh/use_agent
+/sources/*/ssh/user required
+/sources/*/user
