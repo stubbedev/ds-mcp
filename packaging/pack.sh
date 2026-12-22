@@ -33,11 +33,9 @@ done
 
 (cd "$out" && sha256sum -- * > checksums.txt)
 
-for template in homebrew/ds-mcp.rb aur/PKGBUILD; do
-  rendered="$out/${template##*/}"
-  sed "${substitutions[@]}" "$root/packaging/$template" > "$rendered"
-  if grep -n '__[A-Za-z0-9_]*__' "$rendered" >&2; then
-    echo "packaging/$template has placeholders that no release platform fills" >&2
-    exit 1
-  fi
-done
+formula="$out/ds-mcp.rb"
+sed "${substitutions[@]}" "$root/packaging/homebrew/ds-mcp.rb" > "$formula"
+if grep -n '__[A-Za-z0-9_]*__' "$formula" >&2; then
+  echo "packaging/homebrew/ds-mcp.rb has placeholders that no release platform fills" >&2
+  exit 1
+fi

@@ -58,10 +58,10 @@ directly, keeping PHP out of the request path, or go through the launcher:
 
 On Windows the binary is `ds-mcp-native.exe`.
 
-Prebuilt binaries are also attached to [GitHub releases](../../releases); an
-AUR PKGBUILD lives in [packaging/aur](packaging/aur). For Claude Desktop,
-install the platform `.mcpb` from the same release (Settings → Extensions →
-Advanced → install from file) — see [Claude Desktop](#claude-desktop-mcpb).
+Prebuilt binaries are also attached to [GitHub releases](../../releases). For
+Claude Desktop, install the platform `.mcpb` from the same release (Settings →
+Extensions → Advanced → install from file) — see
+[Claude Desktop](#claude-desktop-mcpb).
 
 ### Add it to a client
 

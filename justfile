@@ -93,7 +93,7 @@ check-tag tag:
 install-hooks:
     git config core.hooksPath .githooks
 
-# Cross-compile every release platform into ./dist/ as the assets, checksums, Homebrew formula and PKGBUILD.
+# Cross-compile every release platform into ./dist/ as the assets, checksums and Homebrew formula.
 dist:
     #!/usr/bin/env bash
     set -euo pipefail
