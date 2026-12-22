@@ -259,8 +259,9 @@ func testExecute(t *testing.T, db sqltest.Client) {
 	for _, step := range []struct{ sql, want string }{
 		{"CREATE TABLE written (id int)", `{"rows_affected":0}`},
 		{"INSERT INTO written VALUES (1), (2)", `{"rows_affected":2}`},
-		{"UPDATE written SET id = 3 RETURNING id", `{"rows_affected":2}`},
-		{"SELECT * FROM written", `{"rows_affected":2}`},
+		{"UPDATE written SET id = 3 RETURNING id", `{"returned":{"columns":["id"],"rows":[[3],[3]],"row_count":2,"truncated":false},"rows_affected":2}`},
+		{"SELECT * FROM written", `{"returned":{"columns":["id"],"rows":[[3],[3]],"row_count":2,"truncated":false},"rows_affected":2}`},
+		{"DELETE FROM written WHERE id = 9 RETURNING *", `{"returned":{"columns":["id"],"rows":[],"row_count":0,"truncated":false},"rows_affected":0}`},
 		{"VACUUM written", `{"rows_affected":0}`},
 		{"", `{"rows_affected":0}`},
 	} {
@@ -274,6 +275,13 @@ func testExecute(t *testing.T, db sqltest.Client) {
 		_, err = db.Execute(t.Context(), sql)
 		sqltest.WantError(t, err, "client connection")
 	}
+	got, err := db.Execute(t.Context(), "INSERT INTO written SELECT generate_series(1, 50000) RETURNING id")
+	if err != nil || !strings.HasSuffix(got, `"row_count":1000,"truncated":true},"rows_affected":50000}`) {
+		t.Errorf("many rows: %.200s, %v", got, err)
+	}
+	db.WantQuery(t, "SELECT count(*) AS n FROM written", `{"columns":["n"],"rows":[[50002]],"row_count":1,"truncated":false}`)
+	_, err = db.Execute(t.Context(), "INSERT INTO written SELECT 1 / (i - 2000) FROM generate_series(1, 3000) i RETURNING id")
+	sqltest.WantError(t, err, "division by zero")
 }
 
 func testReadOnly(t *testing.T, server *sqltest.Server, db sqltest.Client) {

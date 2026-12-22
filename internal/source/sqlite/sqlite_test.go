@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -118,9 +119,10 @@ func TestExecute(t *testing.T) {
 		{"CREATE TABLE t (id INTEGER PRIMARY KEY, n INT)", `{"rows_affected":0,"last_insert_id":0}`},
 		{"INSERT INTO t (n) VALUES (1), (2)", `{"rows_affected":2,"last_insert_id":2}`},
 		{"CREATE INDEX i ON t (n)", `{"rows_affected":0,"last_insert_id":2}`},
-		{"SELECT * FROM t", `{"rows_affected":0,"last_insert_id":2}`},
+		{"SELECT * FROM t", `{"returned":{"columns":["id","n"],"rows":[[1,1],[2,2]],"row_count":2,"truncated":false},"rows_affected":0,"last_insert_id":2}`},
 		{"UPDATE t SET n = 3 WHERE id = 9", `{"rows_affected":0,"last_insert_id":2}`},
-		{"UPDATE t SET n = 3 RETURNING id", `{"rows_affected":2,"last_insert_id":2}`},
+		{"UPDATE t SET n = 3 RETURNING id", `{"returned":{"columns":["id"],"rows":[[1],[2]],"row_count":2,"truncated":false},"rows_affected":2,"last_insert_id":2}`},
+		{"DELETE FROM t WHERE id = 9 RETURNING id", `{"returned":{"columns":["id"],"rows":[],"row_count":0,"truncated":false},"rows_affected":0,"last_insert_id":2}`},
 		{"INSERT INTO t VALUES (-5, 1)", `{"rows_affected":1}`},
 		{"-- nothing", `{"rows_affected":0}`},
 	} {
@@ -130,6 +132,41 @@ func TestExecute(t *testing.T) {
 	}
 	_, err := db.Execute(t.Context(), "CREATE TABEL x")
 	sqltest.WantError(t, err, "run the sqlite statement", "syntax error")
+}
+
+func TestReturnedTimes(t *testing.T) {
+	t.Parallel()
+	db, _ := create(t, "CREATE TABLE t (d DATE, at DATETIME)")
+	got, err := db.Execute(t.Context(), `INSERT INTO t VALUES
+		('2026-01-02', '2026-01-02 03:04:05'), ('soon', '2026-01-02 03:04:05.25'), (NULL, 7) RETURNING *`)
+	if want := `"rows":[["2026-01-02","2026-01-02 03:04:05"],["soon","2026-01-02 03:04:05.25"],[null,7]]`; err != nil || !strings.Contains(got, want) {
+		t.Errorf("got %s, %v, want %s", got, err, want)
+	}
+}
+
+func TestReturnedRowsPastTheLimit(t *testing.T) {
+	t.Parallel()
+	db, _ := create(t, "CREATE TABLE t (id INTEGER PRIMARY KEY)")
+	got, err := db.Execute(t.Context(), "INSERT INTO t WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1500) SELECT i FROM n RETURNING id")
+	if err != nil || !strings.Contains(got, `"row_count":1000,"truncated":true},"rows_affected":1500`) {
+		t.Errorf("got %.100s ... %s, %v", got, got[max(0, len(got)-100):], err)
+	}
+	db.WantQuery(t, "SELECT COUNT(*) AS n FROM t", table(`"n"`, "[1500]", "1"))
+}
+
+func TestReturnedRowsAreRedacted(t *testing.T) {
+	t.Parallel()
+	db, _ := create(t, "CREATE TABLE users (id INTEGER, note TEXT)")
+	db.PII = &config.PIIRules{Mode: config.PIIRedact, Columns: []string{"users.note"}}
+	for _, sql := range []string{
+		"INSERT INTO users VALUES (1, 'hunter2') RETURNING *",
+		"INSERT INTO main.users(id, note) SELECT 1, 'hunter2' WHERE 1 NOTNULL RETURNING id, note",
+		"UPDATE users SET id = 2 RETURNING note",
+	} {
+		if got, err := db.Execute(t.Context(), sql); err != nil || strings.Contains(got, "hunter2") || !strings.Contains(got, "[redacted]") {
+			t.Errorf("%s: %s, %v", sql, got, err)
+		}
+	}
 }
 
 func TestSessionSettings(t *testing.T) {

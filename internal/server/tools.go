@@ -108,7 +108,7 @@ var tools = []tool{
 		},
 	}),
 	define(toolExecute, writes, (*client).execute, documentation{
-		tool: "Run a write against a writable source. `query` is engine-native: any SQL statement (INSERT/UPDATE/DELETE/CREATE/ALTER/CREATE INDEX/...); a MongoDB command document like {\"insert\": ...}, {\"update\": ...}, {\"delete\": ...}, {\"createIndexes\": ...}, {\"drop\": ...}; a Redis/Valkey command array like [\"SET\", \"k\", \"v\"]; or an Elasticsearch/OpenSearch/Qdrant REST request document like {\"method\": \"POST\", \"path\": \"/idx/_doc\", \"body\": {...}}. Refused on read-only sources. No implicit guards — a DELETE without a filter deletes everything. Oversized values in the response carry a read_more marker; call the read_more tool with the embedded arguments to page through them.",
+		tool: "Run a write against a writable source. `query` is engine-native: any SQL statement (INSERT/UPDATE/DELETE/CREATE/ALTER/CREATE INDEX/...), whose RETURNING or OUTPUT rows come back in `returned`; a MongoDB command document like {\"insert\": ...}, {\"update\": ...}, {\"delete\": ...}, {\"createIndexes\": ...}, {\"drop\": ...}; a Redis/Valkey command array like [\"SET\", \"k\", \"v\"]; or an Elasticsearch/OpenSearch/Qdrant REST request document like {\"method\": \"POST\", \"path\": \"/idx/_doc\", \"body\": {...}}. Refused on read-only sources. No implicit guards — a DELETE without a filter deletes everything. Oversized values in the response carry a read_more marker; call the read_more tool with the embedded arguments to page through them.",
 		arguments: []string{
 			"",
 			"The write to run, in the source's native form:\n" +

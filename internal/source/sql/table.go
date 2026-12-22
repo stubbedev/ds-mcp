@@ -14,6 +14,7 @@ const (
 
 	tablesKey       = "tables"
 	tableKey        = "table"
+	returnedKey     = "returned"
 	rowsAffectedKey = "rows_affected"
 	lastInsertIDKey = "last_insert_id"
 )
@@ -124,13 +125,49 @@ type Execution struct {
 	LastInsertID *uint64
 }
 
+// Write writes the result of a statement that returned no rows.
 func (e Execution) Write(out *result.Encoder) {
 	out.BeginObject()
+	e.writeMembers(out)
+	out.EndObject()
+}
+
+// WriteExecution writes the result of a statement that may return rows, which
+// execute writes with WriteReturned.
+func WriteExecution(out *result.Encoder, execute func() (Execution, error)) error {
+	out.BeginObject()
+	done, err := execute()
+	if err != nil {
+		return err
+	}
+	done.writeMembers(out)
+	out.EndObject()
+	return nil
+}
+
+// WriteReturned reads all rows and returns their number, though it writes no
+// more than limit: to stop early could undo what the statement wrote.
+func WriteReturned(out *result.Encoder, rows Rows, limit int) (int, error) {
+	if len(rows.Columns()) == 0 {
+		return 0, nil
+	}
+	out.Key(returnedKey)
+	written, err := WriteTable(out, rows, limit)
+	if err != nil || !written.Truncated {
+		return written.Rows, err
+	}
+	count := written.Rows + 1
+	for rows.Next() {
+		count++
+	}
+	return count, rows.Err()
+}
+
+func (e Execution) writeMembers(out *result.Encoder) {
 	out.Key(rowsAffectedKey)
 	out.Int(e.RowsAffected)
 	if e.LastInsertID != nil {
 		out.Key(lastInsertIDKey)
 		out.Uint(*e.LastInsertID)
 	}
-	out.EndObject()
 }

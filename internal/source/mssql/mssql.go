@@ -2,9 +2,12 @@
 package mssql
 
 import (
+	"cmp"
 	"context"
 	stdsql "database/sql"
 	"errors"
+
+	"github.com/golang-sql/sqlexp"
 
 	"github.com/stubbedev/ds-mcp/internal/config"
 	"github.com/stubbedev/ds-mcp/internal/dial"
@@ -63,7 +66,7 @@ func (s *Source) Query(ctx context.Context, req source.Request, out *result.Enco
 }
 
 func (s *Source) Execute(ctx context.Context, req source.Request, out *result.Encoder) error {
-	text, err := sql.Parse(config.MSSQL, req.Query, out)
+	parsed, err := sql.Parse(config.MSSQL, req.Query, out)
 	if err != nil {
 		return err
 	}
@@ -72,16 +75,60 @@ func (s *Source) Execute(ctx context.Context, req source.Request, out *result.En
 		return err
 	}
 	defer func() { _ = conn.Close() }()
-	done, err := conn.ExecContext(ctx, text)
+	return sql.WriteExecution(out, func() (sql.Execution, error) {
+		affected, err := execute(ctx, conn, parsed.Text, func(rows *sql.ScannedRows) error {
+			_, err := sql.WriteReturned(out, rows, req.Limit)
+			return err
+		})
+		if err != nil {
+			return sql.Execution{}, sql.StatementError(config.MSSQL, err)
+		}
+		return sql.Execution{RowsAffected: affected}, nil
+	})
+}
+
+// execute writes the first result that has rows and reads all others, because
+// the driver cancels the rest of a batch that is closed early.
+func execute(ctx context.Context, conn *stdsql.Conn, text string, write func(*sql.ScannedRows) error) (affected int64, err error) {
+	messages := &sqlexp.ReturnMessage{}
+	rows, err := conn.QueryContext(ctx, text, messages)
 	if err != nil {
-		return sql.StatementError(config.MSSQL, err)
+		return 0, err
 	}
-	affected, err := done.RowsAffected()
+	defer func() { _ = rows.Close() }()
+	var failure error
+	for more := true; more; {
+		switch message := messages.Message(ctx).(type) {
+		case sqlexp.MsgNext:
+			// Next must not be called again once it was false: it would skip the
+			// answer of the statement after this one.
+			if err := readRows(rows, write); err != nil {
+				return 0, err
+			}
+			write = discard
+		case sqlexp.MsgRowsAffected:
+			affected += message.Count
+		case sqlexp.MsgError:
+			failure = cmp.Or(failure, message.Error)
+		case sqlexp.MsgNextResultSet:
+			more = rows.NextResultSet()
+		}
+	}
+	return affected, cmp.Or(failure, rows.Err(), ctx.Err())
+}
+
+func discard(rows *sql.ScannedRows) error {
+	for rows.Next() {
+	}
+	return rows.Err()
+}
+
+func readRows(rows *stdsql.Rows, write func(*sql.ScannedRows) error) error {
+	scanned, err := sql.ScanRows(rows, chooseWriter)
 	if err != nil {
-		return sql.StatementError(config.MSSQL, err)
+		return err
 	}
-	sql.Execution{RowsAffected: affected}.Write(out)
-	return nil
+	return write(scanned)
 }
 
 type statement struct {

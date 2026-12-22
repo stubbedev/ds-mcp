@@ -227,7 +227,7 @@ dispatches internally:
 | `ping` | connectivity + latency for a source |
 | `schema` | list tables/collections/indices; with `table`: columns, indexes, mappings, a key's type + ttl |
 | `query` | run a **read** — writes are refused here and pointed at `execute` |
-| `execute` | run a **write** — verbatim, no implicit guards; refused on read-only sources |
+| `execute` | run a **write** — verbatim, no implicit guards; refused on read-only sources. SQL that returns rows (`RETURNING`, `OUTPUT`, `CALL`) answers with up to 1000 of them in `returned`, redacted like a `query` |
 | `read_more` | page through a value that was too large for its result ([below](#limits)) |
 
 An argument a tool does not have is an error. `query` and `execute` take a `query` argument in the source's native form:
@@ -353,6 +353,9 @@ answers and checks changed:
   `crosstab`, `query_to_xml` and `ts_stat`, which run SQL they are given as text.
 - **Redaction masks more:** Redis hashes, error messages, and values next to
   letters such as `é`.
+- **`execute` returns rows:** what `RETURNING`, `OUTPUT`, `CALL` or a `SELECT`
+  yields is in `returned`. `COPY ... FROM STDIN` and `TO STDOUT` are refused. On
+  SQL Server, `rows_affected` no longer counts `DECLARE` and `SET`.
 - **Redis:** `HGETALL` and `CONFIG GET` return objects instead of flat lists.
 - **ClickHouse:** an `https` DSN without a port means 8443, not 8123.
 - **SQL Server:** the certificate is also verified when the source uses separate

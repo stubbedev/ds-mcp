@@ -22,6 +22,7 @@ import (
 
 const (
 	readConnectionID = "SELECT CONNECTION_ID()"
+	readChangedRows  = "SELECT ROW_COUNT()"
 	killStatement    = "KILL %d"
 
 	errNoSuchThread     = 1094
@@ -87,7 +88,7 @@ func (s *Source) Query(ctx context.Context, req source.Request, out *result.Enco
 }
 
 func (s *Source) Execute(ctx context.Context, req source.Request, out *result.Encoder) error {
-	text, err := sql.Parse(s.engine, req.Query, out)
+	parsed, err := sql.Parse(s.engine, req.Query, out)
 	if err != nil {
 		return err
 	}
@@ -96,21 +97,19 @@ func (s *Source) Execute(ctx context.Context, req source.Request, out *result.En
 		return err
 	}
 	defer session.close(ctx)
-	done, err := session.conn.ExecContext(ctx, text)
-	if err != nil {
-		return sql.StatementError(s.engine, err)
-	}
-	affected, err := done.RowsAffected()
-	if err != nil {
-		return sql.StatementError(s.engine, err)
-	}
-	inserted, err := done.LastInsertId()
-	if err != nil {
-		return sql.StatementError(s.engine, err)
-	}
-	id := uint64(inserted) //nolint:gosec // the driver passes an unsigned id through a signed integer
-	sql.Execution{RowsAffected: affected, LastInsertID: &id}.Write(out)
-	return nil
+	return sql.WriteExecution(out, func() (sql.Execution, error) {
+		execute := session.count
+		if parsed.ReturnsRows {
+			execute = func(ctx context.Context, text string) (sql.Execution, error) {
+				return session.answer(ctx, text, func(rows *sql.ScannedRows) (int, error) { return sql.WriteReturned(out, rows, req.Limit) })
+			}
+		}
+		done, err := execute(ctx, parsed.Text)
+		if err != nil {
+			return sql.Execution{}, sql.StatementError(s.engine, err)
+		}
+		return done, nil
+	})
 }
 
 // Schema builds its statements from quoted names, because SHOW and DESCRIBE
@@ -169,6 +168,55 @@ func (s *Source) open(ctx context.Context) (*session, error) {
 	})
 	opened.conn = conn
 	return opened, err
+}
+
+// count runs a statement that returns no rows.
+func (s *session) count(ctx context.Context, text string) (sql.Execution, error) {
+	done, err := s.conn.ExecContext(ctx, text)
+	if err != nil {
+		return sql.Execution{}, err
+	}
+	affected, err := done.RowsAffected()
+	if err != nil {
+		return sql.Execution{}, err
+	}
+	inserted, err := done.LastInsertId()
+	if err != nil {
+		return sql.Execution{}, err
+	}
+	id := uint64(inserted) //nolint:gosec // the driver passes an unsigned id through a signed integer
+	return sql.Execution{RowsAffected: affected, LastInsertID: &id}, nil
+}
+
+// answer runs a statement that may return rows. The driver then keeps the
+// number of changed rows to itself, and the server has none for a statement
+// that ended with rows: those are counted.
+func (s *session) answer(ctx context.Context, text string, write func(*sql.ScannedRows) (int, error)) (sql.Execution, error) {
+	returned, err := s.returned(ctx, text, write)
+	if err != nil {
+		return sql.Execution{}, err
+	}
+	var affected int64
+	if err := s.conn.QueryRowContext(ctx, readChangedRows).Scan(&affected); err != nil {
+		return sql.Execution{}, err
+	}
+	if affected < 0 {
+		affected = int64(returned)
+	}
+	return sql.Execution{RowsAffected: affected}, nil
+}
+
+func (s *session) returned(ctx context.Context, text string, write func(*sql.ScannedRows) (int, error)) (count int, err error) {
+	open, release, err := s.query(ctx, text)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { err = errors.Join(err, release()) }()
+	rows, err := sql.ScanRows(open, chooseWriter)
+	if err != nil {
+		return 0, err
+	}
+	return write(rows)
 }
 
 func (s *session) read(ctx context.Context, text string, write func(*sql.ScannedRows) (sql.Written, error)) (err error) {

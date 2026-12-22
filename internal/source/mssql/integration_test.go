@@ -138,13 +138,12 @@ func testExecute(t *testing.T, db sqltest.Client) {
 		{"CREATE TABLE people (id int, email varchar(100) NOT NULL DEFAULT 'x')", "0"},
 		{"INSERT INTO people (id) VALUES (1), (2)", "2"},
 		{"INSERT INTO people (id) VALUES (3); UPDATE people SET email = 'y'; DELETE FROM people WHERE id = 99", "4"},
-		{"INSERT INTO people (id) OUTPUT inserted.id VALUES (4)", "1"},
 		{"PRINT 'hello'; RAISERROR('note', 5, 1); INSERT INTO people (id) VALUES (5); PRINT 'bye'", "1"},
 		{"CREATE PROCEDURE add_person AS INSERT INTO people (id) VALUES (6)", "0"},
 		{"EXEC add_person", "1"},
 		{"add_person", "1"},
 		{"CHECKPOINT", "0"},
-		{"DECLARE @x int = 7; INSERT INTO people (id) VALUES (@x)", "2"},
+		{"DECLARE @x int = 7; INSERT INTO people (id) VALUES (@x)", "1"},
 		{"SET NOCOUNT ON; USE master", "0"},
 		{"DELETE FROM people WHERE id = 7", "1"},
 	} {
@@ -152,7 +151,26 @@ func testExecute(t *testing.T, db sqltest.Client) {
 			t.Errorf("%s: %s, %v; want %s", test[0], got, err, test[1])
 		}
 	}
-	_, err := db.Execute(t.Context(), "INSERT INTO people (id, email) VALUES (8, NULL); INSERT INTO people (id) VALUES (9)")
+	for sql, want := range map[string]string{
+		"INSERT INTO people (id) OUTPUT inserted.id VALUES (4)":                        `{"returned":{"columns":["id"],"rows":[[4]],"row_count":1,"truncated":false},"rows_affected":1}`,
+		"UPDATE people SET id = id OUTPUT deleted.id WHERE id = 99; SELECT 1 AS other": `{"returned":{"columns":["id"],"rows":[],"row_count":0,"truncated":false},"rows_affected":1}`,
+	} {
+		if got, err := db.Execute(t.Context(), sql); err != nil || got != want {
+			t.Errorf("%s: %s, %v; want %s", sql, got, err, want)
+		}
+	}
+	many := "WITH n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20000) INSERT INTO #many OUTPUT inserted.i SELECT i FROM n OPTION (MAXRECURSION 0)"
+	got, err := db.Execute(t.Context(), "CREATE TABLE #many (i int); "+many+"; INSERT INTO people (id) SELECT 10 FROM #many WHERE i = 20000; DELETE FROM people WHERE id = 10")
+	if err != nil || !strings.HasSuffix(got, `"row_count":1000,"truncated":true},"rows_affected":20002}`) {
+		t.Errorf("many rows: ...%s, %v", got[max(0, len(got)-200):], err)
+	}
+	got, err = db.Execute(t.Context(), "SELECT 1 AS a; SELECT 2 AS b; INSERT INTO people (id) OUTPUT inserted.id VALUES (11); DELETE FROM people WHERE id = 11")
+	if want := `{"returned":{"columns":["a"],"rows":[[1]],"row_count":1,"truncated":false},"rows_affected":4}`; err != nil || got != want {
+		t.Errorf("several results: %s, %v; want %s", got, err, want)
+	}
+	_, err = db.Execute(t.Context(), "SELECT 1 AS a; SELECT 1 / 0 AS b")
+	sqltest.WantError(t, err, "Divide by zero")
+	_, err = db.Execute(t.Context(), "INSERT INTO people (id, email) VALUES (8, NULL); INSERT INTO people (id) VALUES (9)")
 	sqltest.WantError(t, err, "email", "(515)")
 	db.WantQuery(t, "SELECT COUNT(*) AS n FROM people", `{"columns":["n"],"rows":[[8]],"row_count":1,"truncated":false}`)
 }

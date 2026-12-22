@@ -73,12 +73,12 @@ func (s *Source) Query(ctx context.Context, req source.Request, out *result.Enco
 // so that its status is final. The server goes on when a client leaves, so a
 // cancelled statement is killed.
 func (s *Source) Execute(ctx context.Context, req source.Request, out *result.Encoder) error {
-	text, err := sql.Parse(config.ClickHouse, req.Query, out)
+	parsed, err := sql.Parse(config.ClickHouse, req.Query, out)
 	if err != nil {
 		return err
 	}
 	id := config.AppName + "-" + rand.Text()
-	resp, err := s.send(ctx, text, s.server.executing(req.Database, id))
+	resp, err := s.send(ctx, parsed.Text, s.server.executing(req.Database, id))
 	if err != nil {
 		if ctx.Err() != nil {
 			s.kills.Go(func() { s.kill(context.WithoutCancel(ctx), id) })

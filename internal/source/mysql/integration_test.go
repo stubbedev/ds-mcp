@@ -59,6 +59,9 @@ func TestIntegration(t *testing.T) {
 			t.Run("credentials", func(t *testing.T) { testCredentials(t, server, db) })
 			t.Run("results", func(t *testing.T) { testResults(t, db) })
 			t.Run("execute", func(t *testing.T) { testExecute(t, db) })
+			if engine == config.MariaDB {
+				t.Run("returning", func(t *testing.T) { testReturning(t, db) })
+			}
 			t.Run("read only", func(t *testing.T) { testReadOnly(t, server, db) })
 			t.Run("schema", func(t *testing.T) { testSchema(t, server, db) })
 			t.Run("stopping", func(t *testing.T) { testStopping(t, db, dialer) })
@@ -219,7 +222,13 @@ func testExecute(t *testing.T, db sqltest.Client) {
 		{"CREATE TABLE written (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, n INT)", `{"rows_affected":0,"last_insert_id":0}`},
 		{"INSERT INTO written (n) VALUES (1), (1)", `{"rows_affected":2,"last_insert_id":1}`},
 		{"UPDATE written SET n = 1", `{"rows_affected":2,"last_insert_id":0}`},
-		{"SELECT * FROM written", `{"rows_affected":0,"last_insert_id":0}`},
+		{"SELECT * FROM written", `{"returned":{"columns":["id","n"],"rows":[[1,1],[2,1]],"row_count":2,"truncated":false},"rows_affected":2}`},
+		{"WITH one AS (SELECT 1 AS n) SELECT * FROM one", `{"returned":{"columns":["n"],"rows":[[1]],"row_count":1,"truncated":false},"rows_affected":1}`},
+		{"CHECKSUM TABLE nothing", `{"returned":{"columns":["Table","Checksum"],"rows":[["app.nothing",0]],"row_count":1,"truncated":false},"rows_affected":1}`},
+		{"CREATE PROCEDURE touch() UPDATE written SET n = 2", `{"rows_affected":0,"last_insert_id":0}`},
+		{"CALL touch()", `{"rows_affected":2}`},
+		{"CREATE PROCEDURE show_written() SELECT n FROM written", `{"rows_affected":0,"last_insert_id":0}`},
+		{"CALL show_written()", `{"returned":{"columns":["n"],"rows":[[2],[2]],"row_count":2,"truncated":false},"rows_affected":0}`},
 		{"INSERT INTO written VALUES (18446744073709551614, 1)", `{"rows_affected":1,"last_insert_id":18446744073709551614}`},
 		{"CREATE TRIGGER noop BEFORE INSERT ON written FOR EACH ROW SET NEW.n = NEW.n", `{"rows_affected":0,"last_insert_id":0}`},
 	} {
@@ -235,6 +244,23 @@ func testExecute(t *testing.T, db sqltest.Client) {
 	if err := db.Source.Ping(t.Context()); err != nil {
 		t.Error(err)
 	}
+}
+
+func testReturning(t *testing.T, db sqltest.Client) {
+	for _, step := range []struct{ sql, want string }{
+		{"CREATE TABLE returned (id INT AUTO_INCREMENT PRIMARY KEY, n INT)", `{"rows_affected":0,"last_insert_id":0}`},
+		{"INSERT INTO returned (n) VALUES (1), (2) RETURNING *", `{"returned":{"columns":["id","n"],"rows":[[1,1],[2,2]],"row_count":2,"truncated":false},"rows_affected":2}`},
+		{"DELETE FROM returned WHERE id = 9 RETURNING id", `{"returned":{"columns":["id"],"rows":[],"row_count":0,"truncated":false},"rows_affected":0}`},
+	} {
+		if got, err := db.Execute(t.Context(), step.sql); err != nil || got != step.want {
+			t.Errorf("%s = %s, %v, want %s", step.sql, got, err, step.want)
+		}
+	}
+	got, err := db.Execute(t.Context(), "INSERT INTO returned (n) SELECT seq FROM seq_1_to_20000 RETURNING id")
+	if err != nil || !strings.HasSuffix(got, `"row_count":1000,"truncated":true},"rows_affected":20000}`) {
+		t.Errorf("many rows: %.200s, %v", got, err)
+	}
+	db.WantQuery(t, "SELECT COUNT(*) AS n FROM returned", `{"columns":["n"],"rows":[[20002]],"row_count":1,"truncated":false}`)
 }
 
 func testReadOnly(t *testing.T, server target, db sqltest.Client) {

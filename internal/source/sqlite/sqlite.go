@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	driver "modernc.org/sqlite"
 
@@ -24,6 +25,10 @@ const (
 	changedRows   = "SELECT total_changes()"
 
 	nameColumnPosition = 1
+
+	formatDateTime = "2006-01-02 15:04:05.999999999"
+	formatOffset   = "-07:00"
+	hoursPerDay    = 24
 )
 
 var _ source.Source = (*Source)(nil)
@@ -79,7 +84,7 @@ func (s *Source) Query(ctx context.Context, req source.Request, out *result.Enco
 }
 
 func (s *Source) Execute(ctx context.Context, req source.Request, out *result.Encoder) error {
-	text, err := sql.Parse(config.SQLite, req.Query, out)
+	parsed, err := sql.Parse(config.SQLite, req.Query, out)
 	if err != nil {
 		return err
 	}
@@ -88,20 +93,24 @@ func (s *Source) Execute(ctx context.Context, req source.Request, out *result.En
 		return err
 	}
 	defer func() { _ = conn.Close() }()
-	done, err := execute(ctx, conn, text)
-	if err != nil {
-		return sql.StatementError(config.SQLite, err)
-	}
-	done.Write(out)
-	return nil
+	return sql.WriteExecution(out, func() (sql.Execution, error) {
+		done, err := execute(ctx, conn, parsed.Text, func(rows *sql.ScannedRows) error {
+			_, err := sql.WriteReturned(out, rows, req.Limit)
+			return err
+		})
+		if err != nil {
+			return sql.Execution{}, sql.StatementError(config.SQLite, err)
+		}
+		return done, nil
+	})
 }
 
-func execute(ctx context.Context, conn *stdsql.Conn, text string) (sql.Execution, error) {
+func execute(ctx context.Context, conn *stdsql.Conn, text string, write func(*sql.ScannedRows) error) (sql.Execution, error) {
 	var before, after int64
 	if err := conn.QueryRowContext(ctx, changedRows).Scan(&before); err != nil {
 		return sql.Execution{}, err
 	}
-	if _, err := conn.ExecContext(ctx, text); err != nil {
+	if err := run(ctx, conn, text, write); err != nil {
 		return sql.Execution{}, err
 	}
 	var affected, inserted int64
@@ -119,6 +128,40 @@ func execute(ctx context.Context, conn *stdsql.Conn, text string) (sql.Execution
 		done.LastInsertID = &id
 	}
 	return done, nil
+}
+
+func run(ctx context.Context, conn *stdsql.Conn, text string, write func(*sql.ScannedRows) error) (err error) {
+	rows, err := conn.QueryContext(ctx, text)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	scanned, err := sql.ScanRows(rows, returnedWriter)
+	if err != nil {
+		return err
+	}
+	return write(scanned)
+}
+
+// returnedWriter writes the times that the driver makes of the text in a date
+// column, in the format of SQLite itself. A read avoids them by asking again,
+// which would repeat a write.
+func returnedWriter(column *stdsql.ColumnType) sql.CellWriter {
+	isDate := column.DatabaseTypeName() == sql.TypeDate
+	return func(out *result.Encoder, value any) error {
+		t, ok := value.(time.Time)
+		if !ok {
+			return sql.WriteValue(out, value)
+		}
+		format := formatDateTime
+		if isDate && t.Equal(t.Truncate(hoursPerDay*time.Hour)) {
+			format = time.DateOnly
+		} else if t.Location() != time.UTC {
+			format += formatOffset
+		}
+		out.String(t.Format(format))
+		return nil
+	}
 }
 
 func (s *Source) Schema(ctx context.Context, _, table string, out *result.Encoder) error {

@@ -29,17 +29,25 @@ func ParseRead(engine config.Engine, query jsontext.Value, out *result.Encoder) 
 	return text, nil
 }
 
-// Parse returns the text of any statement that can run in one tool call.
-func Parse(engine config.Engine, query jsontext.Value, out *result.Encoder) (string, error) {
+type Statement struct {
+	Text string
+	// ReturnsRows tells whether it may answer with rows.
+	ReturnsRows bool
+}
+
+// Parse accepts any statement that can run in one tool call.
+func Parse(engine config.Engine, query jsontext.Value, out *result.Encoder) (Statement, error) {
 	text, report, err := inspect(engine, query)
 	if err != nil {
-		return "", err
+		return Statement{}, err
 	}
 	if err := report.Runnable(); err != nil {
-		return "", err
+		return Statement{}, err
 	}
-	out.SetTables(report.Tables()...)
-	return text, nil
+	if out.Redacts() {
+		out.SetTables(report.PossibleTables()...)
+	}
+	return Statement{Text: text, ReturnsRows: report.ReturnsRows()}, nil
 }
 
 func inspect(engine config.Engine, query jsontext.Value) (string, sqlguard.Report, error) {

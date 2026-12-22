@@ -18,7 +18,10 @@ type Report struct {
 	readOnly   bool
 	refusal    error
 	tables     []string
+	sql        string
 	tokens     []token
+	unscanned  bool
+	openings   keywordSet
 	clientCopy bool
 }
 
@@ -45,11 +48,14 @@ func Inspect(engine config.Engine, sql string) Report {
 		return Report{refusal: fmt.Errorf("engine %q does not take SQL", engine)}
 	}
 	tokens, err := g.lexicon.scan(sql)
+	report := Report{sql: sql, tokens: tokens, openings: g.openings, clientCopy: g.clientCopy}
 	if err != nil {
-		return Report{refusal: err}
+		report.refusal, report.unscanned = err, true
+		return report
 	}
 	if len(tokens) == 0 {
-		return Report{refusal: errEmpty}
+		report.refusal = errEmpty
+		return report
 	}
 	refusal := g.refuseTokens(tokens)
 	if refusal == nil {
@@ -59,7 +65,8 @@ func Inspect(engine config.Engine, sql string) Report {
 	if refusal == nil {
 		refusal = unread
 	}
-	return Report{readOnly: refusal == nil, refusal: refusal, tables: tables, tokens: tokens, clientCopy: g.clientCopy}
+	report.readOnly, report.refusal, report.tables = refusal == nil, refusal, tables
+	return report
 }
 
 func (g grammar) inspectTree(source rendering) ([]string, error) {

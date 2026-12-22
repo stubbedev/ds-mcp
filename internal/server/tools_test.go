@@ -58,9 +58,12 @@ func TestToolsMatchVersion042(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	renamed := strings.NewReplacer(`\"ptr\"`, `\"pointer\"`, `\"off\"`, `\"offset\"`).Replace(string(raw))
+	changed := strings.NewReplacer(
+		`\"ptr\"`, `\"pointer\"`, `\"off\"`, `\"offset\"`,
+		"CREATE INDEX/...);", "CREATE INDEX/...), whose RETURNING or OUTPUT rows come back in `returned`;",
+	).Replace(string(raw))
 	var want, got []declaredTool
-	if err := json.Unmarshal([]byte(renamed), &want); err != nil {
+	if err := json.Unmarshal([]byte(changed), &want); err != nil {
 		t.Fatal(err)
 	}
 	session := newFixture(t, nil).connect(t, newClient())

@@ -32,12 +32,22 @@ func TestParse(t *testing.T) {
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			for parse, want := range map[*func(config.Engine, jsontext.Value, *result.Encoder) (string, error)]string{
-				new(ParseRead): tc.read, new(Parse): tc.any,
+			for _, parsed := range []struct {
+				want  string
+				parse func(*result.Encoder) error
+			}{
+				{tc.read, func(out *result.Encoder) error {
+					_, err := ParseRead(config.Postgres, jsontext.Value(tc.query), out)
+					return err
+				}},
+				{tc.any, func(out *result.Encoder) error {
+					_, err := Parse(config.Postgres, jsontext.Value(tc.query), out)
+					return err
+				}},
 			} {
-				seen := new(tableRecorder)
+				seen, want := new(tableRecorder), parsed.want
 				out := result.New(seen)
-				_, err := (*parse)(config.Postgres, jsontext.Value(tc.query), out)
+				err := parsed.parse(out)
 				if want != "" {
 					if err == nil || !strings.Contains(err.Error(), want) {
 						t.Errorf("error %v, want %q", err, want)
@@ -48,7 +58,7 @@ func TestParse(t *testing.T) {
 					t.Error(err)
 				}
 				out.Sensitive("email")
-				if !slices.Equal(seen.tables, []string{"people"}) {
+				if !slices.Contains(seen.tables, "people") {
 					t.Errorf("tables %q", seen.tables)
 				}
 			}

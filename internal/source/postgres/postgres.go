@@ -2,6 +2,7 @@
 package postgres
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -46,8 +47,15 @@ func (s *Source) Close() error {
 }
 
 func (s *Source) Ping(ctx context.Context) error {
-	_, err := s.execute(ctx, sql.PingStatement)
-	return err
+	conn, err := s.acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Release()
+	if _, err := (statement{text: sql.PingStatement}).run(ctx, conn.Conn().PgConn()).Close(); err != nil {
+		return sql.StatementError(config.Postgres, err)
+	}
+	return nil
 }
 
 func (s *Source) Query(ctx context.Context, req source.Request, out *result.Encoder) error {
@@ -66,29 +74,27 @@ func (s *Source) Query(ctx context.Context, req source.Request, out *result.Enco
 }
 
 func (s *Source) Execute(ctx context.Context, req source.Request, out *result.Encoder) error {
-	text, err := sql.Parse(config.Postgres, req.Query, out)
+	parsed, err := sql.Parse(config.Postgres, req.Query, out)
 	if err != nil {
 		return err
 	}
-	affected, err := s.execute(ctx, text)
-	if err != nil {
-		return err
-	}
-	sql.Execution{RowsAffected: affected}.Write(out)
-	return nil
-}
-
-func (s *Source) execute(ctx context.Context, text string) (rowsAffected int64, err error) {
 	conn, err := s.acquire(ctx)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	defer conn.Release()
-	tag, err := statement{text: text}.run(ctx, conn.Conn().PgConn()).Close()
-	if err != nil {
-		return 0, sql.StatementError(config.Postgres, err)
-	}
-	return tag.RowsAffected(), nil
+	return sql.WriteExecution(out, func() (sql.Execution, error) {
+		reader := statement{text: parsed.Text}.run(ctx, conn.Conn().PgConn())
+		_, err := s.write(ctx, reader, func(rows *rows) (sql.Written, error) {
+			_, err := sql.WriteReturned(out, rows, req.Limit)
+			return sql.Written{}, err
+		})
+		tag, closeErr := reader.Close()
+		if err = cmp.Or(err, closeErr); err != nil {
+			return sql.Execution{}, sql.StatementError(config.Postgres, err)
+		}
+		return sql.Execution{RowsAffected: tag.RowsAffected()}, nil
+	})
 }
 
 func (s *Source) acquire(ctx context.Context) (*pgxpool.Conn, error) {
