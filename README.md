@@ -17,7 +17,7 @@ npx -y @stubbedev/ds-mcp@latest serve   # npm — nothing to install up front
 npm install -g @stubbedev/ds-mcp        # npm — global `ds-mcp` on PATH
 composer require --dev stubbedev/ds-mcp # Composer — see below for the binary path
 brew install stubbedev/tap/ds-mcp       # Homebrew (macOS / Linux)
-cargo install --path . --locked         # from a checkout (or: just install)
+go install github.com/stubbedev/ds-mcp@latest   # needs Go 1.27
 nix build .#default                     # via the flake
 ```
 
@@ -27,9 +27,8 @@ GitHub release matching the installed version at install time, verify it
 against the release checksums and place it inside the package; if that
 download did not happen (offline, or the Composer plugin was declined), the
 launcher fetches it on first run. Both cover linux-x64/arm64, macOS arm64
-and windows-x64. The Linux binaries are statically linked against musl, so
-they run on any distribution, NixOS and Alpine included, and the Windows
-binary carries its C runtime. Set `DS_MCP_SKIP_DOWNLOAD=1` to skip the
+and windows-x64. The Linux binaries are static, so they run on any
+distribution, NixOS and Alpine included. Set `DS_MCP_SKIP_DOWNLOAD=1` to skip the
 install-time download, or `DS_MCP_BINARY` to run your own build instead.
 
 Each release's binary is downloaded once per user, into
@@ -70,7 +69,7 @@ Claude Code:
 ```sh
 claude mcp add datastore -- npx -y @stubbedev/ds-mcp@latest serve   # via npm
 claude mcp add datastore -- "$PWD/vendor/stubbedev/ds-mcp/bin/ds-mcp-native" serve   # via Composer
-claude mcp add datastore -- ds-mcp serve                            # binary on PATH (brew, cargo, npm -g)
+claude mcp add datastore -- ds-mcp serve                            # binary on PATH (brew, go install, npm -g)
 ```
 
 Any client that takes an `mcpServers` JSON (Claude Desktop, Cursor, a
@@ -157,11 +156,11 @@ generated [config.schema.json](config.schema.json).
 Everything defaults sanely — a bare `{"engine": "postgres"}` connects to
 localhost on the default port. Relative `path`/ssh-key paths in a
 `.ds-mcp.json` resolve against the config file's directory. `${ENV_VAR}` in
-secret-bearing fields (`password`, `dsn`, ssh `password`/`passphrase`)
+secret-bearing fields (`password`, `dsn`, `api_key`, ssh `password`/`passphrase`)
 expands at load time from the process environment, falling back to a `.env`
 next to the config file (real env vars win) — so a repo can commit
 `.ds-mcp.json` with `"password": "${DB_PASSWORD}"` and git-ignore the `.env`
-beside it. `ssh` combines with `dsn` too (the dsn's host is dialed through the
+beside it. A `.env` that cannot be parsed is an error. `ssh` combines with `dsn` too (the dsn's host is dialed through the
 tunnel); auth tries `identity_file`, then the ssh-agent, then `password`, with
 nothing configured the agent and `~/.ssh` default keys are tried. Tunneled
 mongo sources are forced to `directConnection`.
@@ -207,30 +206,38 @@ claude mcp add datastore -- ds-mcp serve
 
 HTTP serves MCP at `http.path` (default `/mcp`) plus `/healthz`. There is no
 auth layer: keep the default loopback bind or put an authenticating proxy in
-front. The Host allowlist blocks DNS-rebinding by default;
-`http.allowed_origins` extends it, `["*"]` disables it for proxied setups.
+front. Requests must name this machine in `Host` and, when they send one, in
+`Origin`; `http.allowed_origins` extends the list, `["*"]` disables the check
+for proxied setups.
+
+Every HTTP session has its own workspace and `read_more` results. It ends
+after 30 idle minutes, and at most 256 are open at once. On SIGTERM or Ctrl-C
+running calls get up to 30 seconds to finish, so give a container a stop grace
+period longer than that. With `http.stateless`, requests share one bounded
+`read_more` store and only the random ids keep results apart.
 
 ## Tools
 
-Five tools cover every engine; the payload is engine-native and each tool
+Six tools cover every engine; the payload is engine-native and each tool
 dispatches internally:
 
 | tool | what |
 |---|---|
-| `list_sources` | configured sources: name, engine, description, readonly, remote |
+| `list_sources` | configured sources: name, engine, description, readonly, remote, pii |
 | `ping` | connectivity + latency for a source |
 | `schema` | list tables/collections/indices; with `table`: columns, indexes, mappings, a key's type + ttl |
 | `query` | run a **read** — writes are refused here and pointed at `execute` |
 | `execute` | run a **write** — verbatim, no implicit guards; refused on read-only sources |
+| `read_more` | page through a value that was too large for its result ([below](#limits)) |
 
-`query` and `execute` take a `query` argument in the source's native form:
+An argument a tool does not have is an error. `query` and `execute` take a `query` argument in the source's native form:
 
 | engine | payload | example |
 |---|---|---|
 | SQL | statement string | `"SELECT * FROM t WHERE id = 1"` |
 | MongoDB | runCommand document (Extended JSON) | `{"find": "t", "filter": {"id": 1}}` |
 | Redis/Valkey | command array | `["GET", "k"]` |
-| Elasticsearch/OpenSearch/Qdrant | REST request document (`method` defaults to GET) | `{"method": "GET", "path": "/t/_search", "body": {"query": {"match_all": {}}}}` |
+| Elasticsearch/OpenSearch/Qdrant | REST request document (`method` defaults to GET; `body` for `_bulk` and `_msearch` may be a string of JSON lines) | `{"method": "GET", "path": "/t/_search", "body": {"query": {"match_all": {}}}}` |
 
 Index/collection creation is just a write: `execute` with `CREATE INDEX ...`
 (SQL) or `{"createIndexes": ...}` / `{"create": ...}` (mongo).
@@ -242,17 +249,18 @@ positively recognized as a read is refused.
 
 | engine | a `query` is a read when... |
 |---|---|
-| SQL | the parsed statement tree holds only SELECT/SHOW/DESCRIBE/EXPLAIN — a data-modifying CTE, `SELECT ... INTO` in a UNION arm, or `EXPLAIN ANALYZE <write>` is refused |
+| SQL | the parsed statement tree holds only SELECT/SHOW/DESCRIBE/EXPLAIN — a data-modifying CTE, `SELECT ... INTO` in a UNION arm, or `EXPLAIN ANALYZE <write>` is refused, and so are functions that run SQL handed over as text (`dblink`, `query_to_xml`, `crosstab`, `OPENQUERY`) |
 | MongoDB | the command name is a read (`find`, `aggregate`, `count`, ...); `insert`/`update`/`delete`/`drop`/... are writes, and `aggregate` with `$out`/`$merge` — including nested in `$facet`/`$unionWith`/`$lookup` sub-pipelines — counts as a write |
 | Redis/Valkey | the command is on a read allowlist (`CONFIG GET` yes, `CONFIG SET` no) |
-| Elasticsearch/OpenSearch | verb × endpoint: GET/HEAD any path; POST only the read endpoints (`_search`, `_search/scroll`, `_search/template`, `_msearch`, `_async_search`, `_eql/search`, `_eql/async_search`, `_count`, `_explain`, `_validate/query`, `_field_caps`, `_mget`, `_termvectors`, `_analyze`, `_rank_eval`, `_search_shards`, `_terms_enum`, `_sql`, templates via `_render`, `_pit`, ...); PUT/DELETE/PATCH and every other POST (`_bulk`, `_doc`, `_update_by_query`, `_delete_by_query`, `_reindex`, `_refresh`, `_forcemerge`, `_aliases`, `_close`, `_scripts/painless/_execute`, ...) are refused |
+| Elasticsearch/OpenSearch | verb × endpoint: GET/HEAD any path except `_refresh` and `_flush`; POST only the read endpoints (`_search`, `_search/scroll`, `_search/template`, `_msearch`, `_async_search`, `_eql/search`, `_eql/async_search`, `_count`, `_explain`, `_validate/query`, `_field_caps`, `_mget`, `_termvectors`, `_analyze`, `_rank_eval`, `_search_shards`, `_terms_enum`, `_sql`, templates via `_render`, `_pit`, ...); PUT/DELETE/PATCH and every other POST (`_bulk`, `_doc`, `_update_by_query`, `_delete_by_query`, `_reindex`, `_refresh`, `_forcemerge`, `_aliases`, `_close`, `_scripts/painless/_execute`, ...) are refused |
 | Qdrant | same verb rule, with `points/search`/`scroll`/`count`/`query`/... as read ops and upserts/`payload`/`vectors`/`index` refused |
 
 The classifiers inspect the exact payload the engine will run — the
 normalized path after `../` resolution, the whole SQL statement tree, the full
 aggregate pipeline — and match path/command segments, never substrings, so an
-index named `my_search` or a nested `$merge` cannot spoof a read. A missing
-method or unparseable path is refused too.
+index named `my_search` or a nested `$merge` cannot spoof a read. SQL that the
+parser does not know, or that servers with other quoting settings would read
+differently, is refused; so is an ambiguous path (`//`, double encoding).
 
 A `readonly` source (or `--read-only`) refuses `execute` outright. For defense
 in depth the flag is also pushed down to the connection where the engine
@@ -260,7 +268,8 @@ supports it — sqlite opens the file read-only, postgres sets
 `default_transaction_read_only`, mysql/mariadb open every pooled session with
 `SET SESSION TRANSACTION READ ONLY` (MySQL 5.6.5+/MariaDB 10.0+), clickhouse
 sets `readonly=2` — so a side-effecting function the parser can't see is
-refused too. mssql has no per-session switch; for a hard guarantee on it,
+refused too (on clickhouse that covers its own tables, not `INSERT INTO
+FUNCTION url(...)`, which only the parser stops). mssql has no per-session switch; for a hard guarantee on it,
 point the source at a read-only database user.
 
 ### Redacting sensitive columns
@@ -280,7 +289,8 @@ reach the transcript:
 ```
 
 `"pii": true` is the short form: the built-in column glob set (`*password*`,
-`*secret*`, `*token*`, `*api_key*`, `*email*`, `*phone*`, `*ssn*`, ...) plus
+`*secret*`, `*token*`, `*api_key*`, `*requirepass*`, `*email*`, `*phone*`,
+`*ssn*`, ...) plus
 every value detector.
 
 | `pii` field | what |
@@ -305,11 +315,18 @@ guessable from hash + dictionary.
 The filter runs on every result of every tool, for every engine — rows by
 column position, documents by field name at any depth (JSON/JSONB cells
 included), string values everywhere. `list_sources` reports `pii: true`, and
-`schema` with a `table` adds a `pii` column to the described columns. Two
-deliberate limits, visible in results: it filters on the way out only, so a
-`WHERE email = '...'` the model wrote blind still works, and a server-side
-aggregate over a redacted column is computed by the engine and comes back
-untouched.
+`schema` with a `table` adds a `pii` column to the described columns.
+
+Names can only be matched where the result has them:
+
+- It filters on the way out only, so a `WHERE email = '...'` the model wrote
+  blind still works.
+- A server-side aggregate over a redacted column, an SQL alias, an
+  Elasticsearch aggregation bucket or `sort` array, and a Redis value read by
+  its key carry no matching name. Only the value detectors see those.
+- With `pii` on, results that hide their names are refused with a hint:
+  `_sql` with `columnar` or later cursor pages, `_query`, and any `format`
+  other than JSON.
 
 ## Limits
 
@@ -325,19 +342,22 @@ resource `ds://<source>/schema`.
 ## Develop
 
 ```sh
-just check      # the CI gate: fmt, clippy, tests, schema drift
-just test-e2e   # docker mysql smoke test (sqlite e2e runs in plain cargo test)
+just check              # the CI gate: vet, lint, tests, launchers, schema and version drift
+just test-integration   # engine packages against real servers; needs docker
+just test-parity        # black-box suite on the built binary; needs docker
 just install-hooks
 ```
 
 `config.schema.json` is generated from the config types — edit
-`src/config.rs`, then `just sync-schema`. Releases: `just release-patch`
-(or `-minor` / `-major`) bumps Cargo.toml, tags, and pushes; the Publish
-workflow builds binaries for all platforms and publishes them to GitHub
-releases, npm (the root package.json wrapper; its version is stamped from
-Cargo.toml and checked against the tag) and the Homebrew tap. Packagist picks
-the new tag up on its own (composer.json at the repo root; the plugin in
-[packaging/composer](packaging/composer) reads the version from Cargo.toml).
+`internal/config`, then `just sync-schema`. After a change to `go.mod` or
+`go.sum` run `just sync-vendor-hash`, or the nix build fails.
+
+`package.json` holds the version and the release platforms; everything else
+reads them from there. Releases: `just release-patch` (or `-minor` / `-major`)
+bumps it, tags, and pushes; the Publish workflow builds the binaries, installs
+them through npm and Composer on Alpine, and publishes to GitHub releases, npm
+and the Homebrew tap. Packagist picks the new tag up on its own. A manual run
+of the workflow builds and tests everything without publishing.
 
 ## License
 
