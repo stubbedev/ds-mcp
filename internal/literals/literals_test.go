@@ -25,6 +25,7 @@ var homonyms = map[string]string{
 	"MEMORY":   "an SQL keyword and a Redis command",
 	"SELECT":   "an SQL keyword and a Redis command",
 	"CONFIG":   "a DS_MCP_* variable and a Redis command",
+	"count":    "a MongoDB command and a member of the documents result",
 	"columns":  "the PII column patterns of a source and the columns of a result",
 	"readonly": "a source setting and a ClickHouse setting",
 }

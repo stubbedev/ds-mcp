@@ -10,10 +10,13 @@ import (
 	"time"
 )
 
-const WorkspaceFileName = ".ds-mcp.json"
+const (
+	WorkspaceFileName = ".ds-mcp.json"
+	DefaultHost       = "127.0.0.1"
+)
 
 const (
-	defaultHTTPAddr              = "127.0.0.1:7100"
+	defaultHTTPAddr              = DefaultHost + ":7100"
 	defaultHTTPPath              = "/mcp"
 	defaultSSHPort        uint16 = 22
 	defaultQueryTimeout   uint32 = 30
