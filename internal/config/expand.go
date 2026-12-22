@@ -27,19 +27,19 @@ type field struct {
 }
 
 func (s *Source) secretFields() []field {
-	fields := []field{{"password", &s.Password}, {"dsn", &s.DSN}, {"api_key", &s.APIKey}}
+	fields := []field{{FieldPassword, &s.Password}, {FieldDSN, &s.DSN}, {FieldAPIKey, &s.APIKey}}
 	if s.SSH != nil {
-		fields = append(fields, field{"ssh.password", &s.SSH.Password}, field{"ssh.passphrase", &s.SSH.Passphrase})
+		fields = append(fields, field{sshField(FieldPassword), &s.SSH.Password}, field{sshField(FieldPassphrase), &s.SSH.Passphrase})
 	}
 	return fields
 }
 
 func (s *Source) pathFields() []field {
-	fields := []field{{"path", &s.Path}}
+	fields := []field{{FieldPath, &s.Path}}
 	if s.SSH != nil {
 		fields = append(fields,
-			field{"ssh.identity_file", &s.SSH.IdentityFile},
-			field{"ssh.known_hosts_file", &s.SSH.KnownHostsFile})
+			field{sshField(FieldIdentityFile), &s.SSH.IdentityFile},
+			field{sshField(FieldKnownHostsFile), &s.SSH.KnownHostsFile})
 	}
 	return fields
 }

@@ -4,6 +4,8 @@ import (
 	"log/slog"
 	"sync"
 	"sync/atomic"
+
+	"github.com/stubbedev/ds-mcp/internal/logattr"
 )
 
 // Lease keeps the sources of a registry open until Release.
@@ -40,6 +42,6 @@ func (s *shared) drop() error {
 
 func (s *shared) dropLogged() {
 	if err := s.drop(); err != nil {
-		s.log.Error("close an unused registry", "error", err)
+		s.log.Error("close an unused registry", logattr.Error(err))
 	}
 }

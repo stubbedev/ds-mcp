@@ -24,7 +24,7 @@ const (
 	offsetKey  = "offset"
 	lengthKey  = "length"
 	totalKey   = "total"
-	hasMoreKey = "has_more"
+	HasMoreKey = "has_more"
 )
 
 type Store struct {
@@ -81,7 +81,7 @@ func (s *Store) Page(args ReadMoreArgs) (jsontext.Value, error) {
 	}
 	dec := jsontext.NewDecoder(bytes.NewBuffer(stored), jsontext.AllowDuplicateNames(true))
 	if err := descend(dec, args.Pointer); err != nil {
-		return nil, fmt.Errorf("pointer %q: %w", args.Pointer, err)
+		return nil, pointerError(args.Pointer, err)
 	}
 	e := New(nil)
 	defer e.Release()
@@ -89,7 +89,7 @@ func (s *Store) Page(args ReadMoreArgs) (jsontext.Value, error) {
 	e.BeginObject()
 	e.Key(valueKey)
 	if err := e.page(dec, args); err != nil {
-		return nil, fmt.Errorf("pointer %q: %w", args.Pointer, err)
+		return nil, pointerError(args.Pointer, err)
 	}
 	e.EndObject()
 	if err := e.complete(); err != nil {
@@ -97,6 +97,10 @@ func (s *Store) Page(args ReadMoreArgs) (jsontext.Value, error) {
 	}
 	page, err := e.splice(args.ID)
 	return bytes.Clone(page), err
+}
+
+func pointerError(pointer jsontext.Pointer, err error) error {
+	return fmt.Errorf("pointer %q: %w", pointer, err)
 }
 
 func descend(dec *jsontext.Decoder, pointer jsontext.Pointer) error {
@@ -229,6 +233,6 @@ func (e *Encoder) window(offset, length, total uint) {
 	e.Uint(uint64(length))
 	e.Key(totalKey)
 	e.Uint(uint64(total))
-	e.Key(hasMoreKey)
+	e.Key(HasMoreKey)
 	e.Bool(offset+length < total)
 }

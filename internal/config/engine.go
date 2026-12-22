@@ -24,19 +24,30 @@ const (
 	Qdrant        Engine = "qdrant"
 )
 
+const (
+	mysqlPort         = 3306
+	postgresPort      = 5432
+	mssqlPort         = 1433
+	clickHousePort    = 8123
+	redisPort         = 6379
+	mongoPort         = 27017
+	elasticsearchPort = 9200
+	qdrantPort        = 6333
+)
+
 var defaultPorts = map[Engine]uint16{
-	MySQL:         3306,
-	MariaDB:       3306,
-	Postgres:      5432,
+	MySQL:         mysqlPort,
+	MariaDB:       mysqlPort,
+	Postgres:      postgresPort,
 	SQLite:        0,
-	MSSQL:         1433,
-	ClickHouse:    8123,
-	Redis:         6379,
-	Valkey:        6379,
-	MongoDB:       27017,
-	Elasticsearch: 9200,
-	OpenSearch:    9200,
-	Qdrant:        6333,
+	MSSQL:         mssqlPort,
+	ClickHouse:    clickHousePort,
+	Redis:         redisPort,
+	Valkey:        redisPort,
+	MongoDB:       mongoPort,
+	Elasticsearch: elasticsearchPort,
+	OpenSearch:    elasticsearchPort,
+	Qdrant:        qdrantPort,
 }
 
 func (e Engine) DefaultPort() uint16 { return defaultPorts[e] }
@@ -44,7 +55,7 @@ func (e Engine) DefaultPort() uint16 { return defaultPorts[e] }
 func engines() []Engine { return slices.Sorted(maps.Keys(defaultPorts)) }
 
 func (e *Engine) UnmarshalText(text []byte) error {
-	return parseName(e, text, engines(), "engine")
+	return parseName(e, text, engines(), FieldEngine)
 }
 
 func (e Engine) usesAPIKey() bool {

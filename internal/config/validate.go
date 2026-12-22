@@ -23,7 +23,7 @@ func (c *Config) validate() error {
 
 func (s Source) validate() error {
 	if s.Engine == "" {
-		return missing("engine")
+		return missing(FieldEngine)
 	}
 	if s.Engine == SQLite {
 		if s.Path == "" && s.DSN == "" {
@@ -50,13 +50,13 @@ func (s Source) validate() error {
 		return errors.New("`ssh` and `docker` are mutually exclusive")
 	}
 	if s.SSH != nil && s.SSH.Host == "" {
-		return missing("ssh.host")
+		return missing(sshField(FieldHost))
 	}
 	if s.SSH != nil && s.SSH.User == "" {
-		return missing("ssh.user")
+		return missing(sshField(FieldUser))
 	}
 	if s.Docker != nil && s.Docker.Container == "" {
-		return missing("docker.container")
+		return missing(FieldDocker + "." + FieldContainer)
 	}
 	return nil
 }
@@ -64,3 +64,5 @@ func (s Source) validate() error {
 func missing(field string) error {
 	return fmt.Errorf("`%s` is required", field)
 }
+
+func sshField(name string) string { return FieldSSH + "." + name }

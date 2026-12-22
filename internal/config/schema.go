@@ -14,6 +14,8 @@ import (
 
 const SchemaFileName = "config.schema.json"
 
+const schemaString = "string"
+
 //nolint:gosec // field descriptions, not credentials
 var descriptions = map[string]string{
 	"Config.Schema":              "JSON Schema reference; ignored at runtime.",
@@ -99,29 +101,29 @@ func unsignedSchema(t reflect.Type) *jsonschema.Schema {
 }
 
 func (Config) JSONSchemaExtend(s *jsonschema.Schema) {
-	setDefault(s, "query_timeout_seconds", defaultQueryTimeout)
+	setDefault(s, FieldQueryTimeoutSeconds, defaultQueryTimeout)
 	atLeastOne := uint64(1)
-	s.Properties.Value("sources").MinProperties = &atLeastOne
+	s.Properties.Value(FieldSources).MinProperties = &atLeastOne
 }
 
 func (HTTP) JSONSchemaExtend(s *jsonschema.Schema) {
-	setDefault(s, "addr", defaultHTTPAddr)
-	setDefault(s, "path", defaultHTTPPath)
+	setDefault(s, FieldHTTPAddr, defaultHTTPAddr)
+	setDefault(s, FieldPath, defaultHTTPPath)
 }
 
 func (SSH) JSONSchemaExtend(s *jsonschema.Schema) {
-	setDefault(s, "port", defaultSSHPort)
+	setDefault(s, FieldPort, defaultSSHPort)
 }
 
 func (Source) JSONSchemaExtend(s *jsonschema.Schema) {
-	setDefault(s, "connect_timeout_seconds", defaultConnectTimeout)
-	pii := s.Properties.Value("pii")
-	s.Properties.Set("pii", &jsonschema.Schema{
+	setDefault(s, FieldConnectTimeoutSeconds, defaultConnectTimeout)
+	pii := s.Properties.Value(FieldPII)
+	s.Properties.Set(FieldPII, &jsonschema.Schema{
 		Description: pii.Description,
 		AnyOf:       []*jsonschema.Schema{{Type: "boolean"}, {Ref: pii.Ref}},
 	})
-	s.Properties.Set("uri", &jsonschema.Schema{Type: "string", Description: "Alias of `dsn`; set only one of them."})
-	s.Not = &jsonschema.Schema{Required: []string{"dsn", "uri"}}
+	s.Properties.Set(FieldURI, &jsonschema.Schema{Type: schemaString, Description: "Alias of `dsn`; set only one of them."})
+	s.Not = &jsonschema.Schema{Required: []string{FieldDSN, FieldURI}}
 }
 
 func setDefault(s *jsonschema.Schema, property string, value any) {
@@ -141,5 +143,5 @@ func enumSchema[T ~string](names []T) *jsonschema.Schema {
 	for i, name := range names {
 		enum[i] = name
 	}
-	return &jsonschema.Schema{Type: "string", Enum: enum}
+	return &jsonschema.Schema{Type: schemaString, Enum: enum}
 }

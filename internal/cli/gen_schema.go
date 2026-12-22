@@ -11,6 +11,8 @@ import (
 	"github.com/stubbedev/ds-mcp/internal/config"
 )
 
+const schemaFileMode = 0o644
+
 func newGenSchema() *cobra.Command {
 	var output string
 	cmd := &cobra.Command{
@@ -44,7 +46,7 @@ func replaceFile(path string, content []byte) (err error) {
 		}
 	}()
 	_, writeErr := tmp.Write(content)
-	if err := errors.Join(writeErr, tmp.Chmod(0o644), tmp.Close()); err != nil {
+	if err := errors.Join(writeErr, tmp.Chmod(schemaFileMode), tmp.Close()); err != nil {
 		return err
 	}
 	return os.Rename(tmp.Name(), path)

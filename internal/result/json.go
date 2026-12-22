@@ -78,7 +78,7 @@ func (e *Encoder) scan(raw jsontext.Value) error {
 		return err
 	}
 	if _, err := dec.ReadToken(); !errors.Is(err, io.EOF) {
-		return cmp.Or(err, errors.New("more than one top-level value"))
+		return cmp.Or(err, errors.New(manyValues))
 	}
 	slices.SortFunc(e.input.tables, func(a, b tableSpan) int { return cmp.Compare(a.start, b.start) })
 	return nil
@@ -110,7 +110,7 @@ func (e *Encoder) scanObject(dec *jsontext.Decoder, raw jsontext.Value) error {
 		if err != nil {
 			return err
 		}
-		isColumns, isRows := string(name) == columnsKey, string(name) == rowsKey
+		isColumns, isRows := string(name) == ColumnsKey, string(name) == RowsKey
 		isArray := dec.PeekKind() == jsontext.KindBeginArray
 		from := dec.InputOffset()
 		if err := e.scanValue(dec, raw); err != nil {
@@ -241,9 +241,9 @@ func (e *Encoder) walkTable(dec *jsontext.Decoder, columns jsontext.Value) error
 			return err
 		}
 		switch string(name) {
-		case columnsKey:
+		case ColumnsKey:
 			return e.walkColumns(dec, hits)
-		case rowsKey:
+		case RowsKey:
 			return e.walkRows(dec, hits)
 		default:
 			return e.walkMember(dec, name)

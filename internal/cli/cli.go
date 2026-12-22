@@ -11,6 +11,8 @@ import (
 	"syscall"
 
 	"github.com/spf13/cobra"
+
+	"github.com/stubbedev/ds-mcp/internal/config"
 )
 
 func Main(manifest []byte) int {
@@ -41,7 +43,7 @@ func versionFrom(manifest []byte) (string, error) {
 
 func newRoot(version string) *cobra.Command {
 	root := &cobra.Command{
-		Use:           "ds-mcp",
+		Use:           config.AppName,
 		Short:         "DataStore MCP: multi-engine data-source MCP server",
 		Version:       version,
 		SilenceUsage:  true,

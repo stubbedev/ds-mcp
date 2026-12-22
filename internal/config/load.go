@@ -12,7 +12,10 @@ import (
 	"github.com/joho/godotenv"
 )
 
-const DotenvFileName = ".env"
+const (
+	AppName        = "ds-mcp"
+	DotenvFileName = ".env"
+)
 
 type Loader struct {
 	env      Environment
@@ -125,7 +128,7 @@ func (e Environment) globalPaths() []string {
 	}
 	paths := make([]string, len(dirs))
 	for i, dir := range dirs {
-		paths[i] = filepath.Join(dir, "ds-mcp", "config.json")
+		paths[i] = filepath.Join(dir, AppName, "config.json")
 	}
 	return paths
 }

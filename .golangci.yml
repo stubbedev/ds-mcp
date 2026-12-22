@@ -12,6 +12,7 @@ linters:
     - gosec
     - intrange
     - misspell
+    - mnd
     - modernize
     - nolintlint
     - perfsprint
@@ -29,6 +30,9 @@ linters:
         - fmt.Fprint
         - fmt.Fprintf
         - fmt.Fprintln
+    mnd:
+      ignored-numbers: ["2", "10"]
+      ignored-functions: ["^strconv\\."]
     perfsprint:
       strconcat: true
       sprintf1: true
@@ -45,6 +49,7 @@ linters:
           - errcheck
           - gosec
           - unparam
+          - mnd
 
 issues:
   max-issues-per-linter: 0

@@ -9,7 +9,7 @@ func isDigit(c byte) bool { return c-'0' < 10 }
 
 func isUpper(c byte) bool { return 'A' <= c && c <= 'Z' }
 
-func isLetter(c byte) bool { return c|0x20-'a' < 26 }
+func isLetter(c byte) bool { return 'a' <= c|0x20 && c|0x20 <= 'z' }
 
 func isAlphanumeric(c byte) bool { return isLetter(c) || isDigit(c) }
 

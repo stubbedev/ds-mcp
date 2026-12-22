@@ -59,6 +59,9 @@ func nextNumber(s string, from int, match func(s string, i int) int) (span, bool
 const (
 	minCardDigits = 13
 	maxCardDigits = 19
+	maxCardTail   = 4
+	amexTail      = 5
+	maxDigit      = 9
 )
 
 var (
@@ -72,10 +75,10 @@ func matchCard(s string, i int) int {
 	if end := longestDigits(s, i, minCardDigits, maxCardDigits); end != noMatch {
 		return end
 	}
-	if end := groupedDigits(s, i, cardGroups, 1, 4); end != noMatch {
+	if end := groupedDigits(s, i, cardGroups, 1, maxCardTail); end != noMatch {
 		return end
 	}
-	return groupedDigits(s, i, amexGroups, 5, 5)
+	return groupedDigits(s, i, amexGroups, amexTail, amexTail)
 }
 
 func validCard(value string) bool {
@@ -87,8 +90,8 @@ func validCard(value string) bool {
 		digit := int(value[i] - '0')
 		if count%2 == 1 {
 			digit *= 2
-			if digit > 9 {
-				digit -= 9
+			if digit > maxDigit {
+				digit -= maxDigit
 			}
 		}
 		sum += digit
@@ -97,13 +100,20 @@ func validCard(value string) bool {
 	return minCardDigits <= count && count <= maxCardDigits && sum%10 == 0
 }
 
-const ssnDigits = 9
+const (
+	ssnDigits       = 9
+	ssnGroupScale   = 10_000
+	ssnSerialDigits = 4
+	ssnAreaScale    = 100 * ssnGroupScale
+)
 
 var ssnGroups = []int{3, 2}
 
 func nextSSN(s string, from int) (span, bool) { return nextNumber(s, from, matchSSN) }
 
-func matchSSN(s string, i int) int { return groupedDigits(s, i, ssnGroups, 4, 4) }
+func matchSSN(s string, i int) int {
+	return groupedDigits(s, i, ssnGroups, ssnSerialDigits, ssnSerialDigits)
+}
 
 func validSSN(value string) bool {
 	count, number := 0, 0
@@ -113,7 +123,7 @@ func validSSN(value string) bool {
 			count++
 		}
 	}
-	area, group, serial := number/1_000_000, number/10_000%100, number%10_000
+	area, group, serial := number/ssnAreaScale, number%ssnAreaScale/ssnGroupScale, number%ssnGroupScale
 	return count == ssnDigits && area != 0 && area != 666 && area < 900 && group != 0 && serial != 0
 }
 

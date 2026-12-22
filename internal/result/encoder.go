@@ -12,10 +12,13 @@ import (
 )
 
 const (
-	columnsKey   = "columns"
-	rowsKey      = "rows"
-	rowCountKey  = "row_count"
-	truncatedKey = "truncated"
+	ColumnsKey   = "columns"
+	RowsKey      = "rows"
+	RowCountKey  = "row_count"
+	TruncatedKey = "truncated"
+
+	nullLiteral = "null"
+	manyValues  = "more than one top-level value"
 
 	maxPooledBytes = 1 << 20
 	maxPooledItems = 1 << 10
@@ -183,7 +186,7 @@ func (e *Encoder) Null() {
 	if s.action == Mask {
 		s.action = Keep
 	}
-	e.buf = append(e.buf, "null"...)
+	e.buf = append(e.buf, nullLiteral...)
 	e.end(s)
 }
 
@@ -304,7 +307,7 @@ func (e *Encoder) columnAction(name string) Action {
 }
 
 func (e *Encoder) openColumns() {
-	e.name(columnsKey, Keep)
+	e.name(ColumnsKey, Keep)
 	e.open(array)
 	if e.err == nil {
 		e.top().verbatim = true
@@ -312,7 +315,7 @@ func (e *Encoder) openColumns() {
 }
 
 func (e *Encoder) openRows(hits []Action) {
-	e.name(rowsKey, Keep)
+	e.name(RowsKey, Keep)
 	e.open(rowList)
 	if e.err == nil {
 		e.top().hits = hits
@@ -354,9 +357,9 @@ func (e *Encoder) EndTable(truncated bool) {
 	count, columns := e.top().written, len(e.top().hits)
 	e.close(rowList)
 	e.hits = e.hits[:len(e.hits)-columns]
-	e.name(rowCountKey, Keep)
+	e.name(RowCountKey, Keep)
 	e.Uint(uint64(count))
-	e.name(truncatedKey, Keep)
+	e.name(TruncatedKey, Keep)
 	e.Bool(truncated)
 	e.close(object)
 }
@@ -404,7 +407,7 @@ func (e *Encoder) begin() slot {
 
 	if len(e.stack) == 0 {
 		if e.rootOpened {
-			e.fail("more than one top-level value")
+			e.fail(manyValues)
 			return discarded
 		}
 		e.rootOpened = true
@@ -460,7 +463,7 @@ func (e *Encoder) end(s slot) {
 	case Drop:
 		e.buf = e.buf[:s.start]
 		if len(e.stack) == 0 {
-			e.buf = append(e.buf, "null"...)
+			e.buf = append(e.buf, nullLiteral...)
 		}
 	}
 }

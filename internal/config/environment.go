@@ -50,39 +50,39 @@ func (m envMember) variable(prefix string) string { return prefix + strings.ToUp
 
 var (
 	envSourceMembers = []envMember{
-		{"engine", envName},
-		{"description", envText},
-		{"dsn", envText},
-		{"host", envText},
-		{"port", envNumber},
-		{"user", envText},
-		{"password", envText},
-		{"api_key", envText},
-		{"database", envText},
-		{"path", envText},
-		{"default_database", envText},
-		{"connect_timeout_seconds", envNumber},
-		{"readonly", envBool},
+		{FieldEngine, envName},
+		{FieldDescription, envText},
+		{FieldDSN, envText},
+		{FieldHost, envText},
+		{FieldPort, envNumber},
+		{FieldUser, envText},
+		{FieldPassword, envText},
+		{FieldAPIKey, envText},
+		{FieldDatabase, envText},
+		{FieldPath, envText},
+		{FieldDefaultDatabase, envText},
+		{FieldConnectTimeoutSeconds, envNumber},
+		{FieldReadOnly, envBool},
 	}
 	envPIIMembers = []envMember{
-		{"columns", envList},
-		{"values", envList},
-		{"mode", envName},
+		{FieldPIIColumns, envList},
+		{FieldPIIValues, envList},
+		{FieldPIIMode, envName},
 	}
 	envSSHMembers = []envMember{
-		{"host", envText},
-		{"port", envNumber},
-		{"user", envText},
-		{"password", envText},
-		{"identity_file", envText},
-		{"passphrase", envText},
-		{"use_agent", envBool},
-		{"known_hosts_file", envText},
-		{"insecure_ignore_host_key", envBool},
+		{FieldHost, envText},
+		{FieldPort, envNumber},
+		{FieldUser, envText},
+		{FieldPassword, envText},
+		{FieldIdentityFile, envText},
+		{FieldPassphrase, envText},
+		{FieldUseAgent, envBool},
+		{FieldKnownHostsFile, envText},
+		{FieldInsecureIgnoreHostKey, envBool},
 	}
 	envDockerMembers = []envMember{
-		{"container", envText},
-		{"port", envNumber},
+		{FieldContainer, envText},
+		{FieldPort, envNumber},
 	}
 )
 
@@ -167,13 +167,13 @@ func (e Environment) parseConfig() (*Config, error) {
 	if err != nil || len(sources) == 0 {
 		return nil, err
 	}
-	root := map[string]any{"sources": sources}
+	root := map[string]any{FieldSources: sources}
 	if raw, ok := e.nonBlank(envQueryTimeout); ok {
 		seconds, err := envNumber(envQueryTimeout, raw)
 		if err != nil {
 			return nil, err
 		}
-		root["query_timeout_seconds"] = seconds
+		root[FieldQueryTimeoutSeconds] = seconds
 	}
 	raw, err := json.Marshal(root)
 	if err != nil {
@@ -252,18 +252,18 @@ func (e Environment) source(prefix string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if ssh["host"] != nil {
-		if ssh["user"] == nil {
+	if ssh[FieldHost] != nil {
+		if ssh[FieldUser] == nil {
 			return nil, fmt.Errorf("%[1]sHOST is set but %[1]sUSER is not", prefix+envSSHPrefix)
 		}
-		src["ssh"] = ssh
+		src[FieldSSH] = ssh
 	}
 	docker, err := e.object(prefix+envDockerPrefix, envDockerMembers)
 	if err != nil {
 		return nil, err
 	}
-	if docker["container"] != nil {
-		src["docker"] = docker
+	if docker[FieldContainer] != nil {
+		src[FieldDocker] = docker
 	}
 	return src, nil
 }
@@ -274,7 +274,7 @@ func (e Environment) addPII(src map[string]any, variable string) error {
 		return err
 	}
 	if len(rules) > 0 {
-		src["pii"] = rules
+		src[FieldPII] = rules
 		return nil
 	}
 	raw, ok := e.nonBlank(variable)
@@ -285,6 +285,6 @@ func (e Environment) addPII(src map[string]any, variable string) error {
 	if err != nil {
 		return err
 	}
-	src["pii"] = enabled
+	src[FieldPII] = enabled
 	return nil
 }
