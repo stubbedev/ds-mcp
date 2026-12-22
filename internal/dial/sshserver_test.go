@@ -265,7 +265,7 @@ func startAgent(t *testing.T, keys ...ed25519.PrivateKey) string {
 			t.Fatal(err)
 		}
 	}
-	dir, err := os.MkdirTemp("", "agent")
+	dir, err := os.MkdirTemp("", "agent") //nolint:usetesting // a socket path has a length limit that the directory of a test can exceed
 	if err != nil {
 		t.Fatal(err)
 	}

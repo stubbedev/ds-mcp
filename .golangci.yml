@@ -13,6 +13,7 @@ linters:
     - bodyclose
     - copyloopvar
     - errorlint
+    - exptostd
     - gosec
     - intrange
     - misspell
@@ -24,6 +25,7 @@ linters:
     - unconvert
     - unparam
     - usestdlibvars
+    - usetesting
     - whitespace
   settings:
     errcheck:

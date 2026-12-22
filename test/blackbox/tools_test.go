@@ -144,7 +144,7 @@ func TestTools(t *testing.T) {
 
 func protocolError(err error, code int) error {
 	if err == nil {
-		return errors.New("the request succeeded, want protocol error %d", code)
+		return fmt.Errorf("the request succeeded, want protocol error %d", code)
 	}
 	protocol, ok := errors.AsType[*rpcError](err)
 	if !ok {
