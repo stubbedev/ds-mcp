@@ -194,7 +194,7 @@ func (o options) tls() (*tls.Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	c.InsecureSkipVerify = true
+	c.InsecureSkipVerify = true //nolint:gosec // VerifyConnection checks the chain and the name
 	c.VerifyConnection = func(state tls.ConnectionState) error {
 		// Read-only routing connects to another host with its own name.
 		name := cmp.Or(o.certificateHost, state.ServerName, o.host)
