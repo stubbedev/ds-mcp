@@ -22,7 +22,7 @@
       };
 
       proxyVendor = true;
-      vendorHash = "sha256-pprnBmM+ULxDQ33dL0i3k9FJA3VYz+K3dcSDp0Qm3+U=";
+      vendorHash = "sha256-R5wFTRMNAE+juzjDiLbE7QTD20lOoBXKq5RxwdUowoU=";
       subPackages = ["."];
       ldflags = ["-s" "-w"];
       env.CGO_ENABLED = 0;
