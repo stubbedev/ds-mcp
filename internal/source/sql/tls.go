@@ -47,14 +47,14 @@ func (c Certificates) TLS(verify Verification, serverName string) (*tls.Config, 
 		return nil, err
 	}
 	if verify == VerifyNothing {
-		cfg.InsecureSkipVerify = true
+		cfg.InsecureSkipVerify = true //nolint:gosec // the user asked for it in the config
 		return cfg, nil
 	}
 	if err := c.addAuthority(cfg); err != nil {
 		return nil, err
 	}
 	if verify == VerifyChain {
-		cfg.InsecureSkipVerify = true
+		cfg.InsecureSkipVerify = true //nolint:gosec // VerifyConnection checks the chain
 		cfg.VerifyConnection = func(state tls.ConnectionState) error {
 			return VerifyCertificate(state, cfg.RootCAs, "")
 		}
